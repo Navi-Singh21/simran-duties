@@ -131,7 +131,7 @@
 <footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
 </main>
 <dialog id="sure" aria-labelledby="sureTitle">
-  <h2 id="sureTitle">Take this slot?</h2>
+  <h2 id="sureTitle">Take this sewa slot?</h2>
   <p id="sureText"></p>
   <div id="sureLoad" role="status" hidden><span class="spin"></span>Saving…</div>
   <div id="sureButtons">
@@ -374,7 +374,7 @@
         if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h) + ' UK time');
         button(li, 'Edit', () => edit(h, s || {}));
       } else if (!s && r.date >= r.today) {
-        button(li, 'Take slot', () => ask(nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(h) + ' UK time' + (away(r.date, h) ? ' (your time: ' + slotTime(r.date, h) + ')' : ''), 
+        button(li, 'Take sewa slot', () => ask(nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(h) + ' UK time' + (away(r.date, h) ? ' (your time: ' + slotTime(r.date, h) + ')' : ''), 
           () => call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } })));
       }
     }
