@@ -71,6 +71,9 @@
   #members li a { text-align:center; }
   #members li button:last-child { background:#fff; color:#a31515; border-color:#d99; }
   header img { width:150px; }
+  dialog { border:3px solid #ffd21f; border-radius:14px; padding:18px; width:min(320px,85vw); color:#0a2463; text-align:center; }
+  dialog::backdrop { background:#0a246399; }
+  dialog button { width:100%; margin-top:8px; }
 </style>
 </head>
 <body>
@@ -117,6 +120,7 @@
       <h2 id="dayTitle"></h2>
       <div class="row"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date"><button id="next" aria-label="Next day">›</button></div>
       <p><a id="wa" target="_blank" rel="noopener" hidden>Send confirmation on WhatsApp</a></p>
+      <p id="zone" class="hint" hidden></p>
       <ul id="slots"></ul>
     </div>
     <div id="rangeBox" hidden><h2 id="rangeTitle"></h2><ul id="week"></ul><div id="month"></div></div>
@@ -124,6 +128,14 @@
   </section>
 <footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
 </main>
+<dialog id="sure" aria-labelledby="sureTitle">
+  <h2 id="sureTitle">Take this slot?</h2>
+  <p id="sureText"></p>
+  <form method="dialog">
+    <button value="yes">Yes, take it</button>
+    <button value="no" class="plain" autofocus>Cancel</button>
+  </form>
+</dialog>
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
   import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -149,6 +161,20 @@
   const fmt = h => ('0' + h).slice(-2) + ':00';
   const label = h => fmt(h) + ' – ' + fmt((h + 1) % 24);
   const say = m => $('msg').textContent = m;
+
+  // Duties are saved in UK time. These show them in the time of the phone or computer in use.
+  const ukStart = (d, h) => {
+    const guess = Date.parse(d + 'T00:00:00Z') + h * 3600000;
+    const shown = Number(new Date(guess).toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }));
+    return guess - ((shown - h + 24) % 24) * 3600000;
+  };
+  const clock = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const localDate = ms => { const x = new Date(ms); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+  const shortDay = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+  const times = (d, h) => clock(ukStart(d, h)) + ' – ' + clock(ukStart(d, h) + 3600000);
+  const away = (d, h) => clock(ukStart(d, h)) !== fmt(h) || localDate(ukStart(d, h)) !== d;
+  // Adds the day when it is a different date where the viewer is.
+  const slotTime = (d, h) => times(d, h) + (localDate(ukStart(d, h)) !== d ? ' (' + shortDay(localDate(ukStart(d, h))) + ')' : '');
 
   const problems = {
     'auth/invalid-credential': 'Wrong email or password.',
@@ -215,11 +241,32 @@
   function confirmButton(li, text, fn) {
     button(li, text, () => {});
     const b = li.lastChild;
-    b.onclick = () => {
-      if (b.dataset.sure) return fn();
-      b.dataset.sure = 1; b.textContent = 'Tap again to confirm';
-      setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 4000);
+    let timer;
+    const reset = () => { delete b.dataset.sure; b.disabled = false; b.textContent = text; };
+    b.onclick = async () => {
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1; b.textContent = 'Tap again to confirm';
+        timer = setTimeout(reset, 4000);
+        return;
+      }
+      clearTimeout(timer);
+      b.disabled = true; b.textContent = 'Saving…';
+      await fn();
+      reset();
     };
+  }
+  // Pop-up that asks before booking.
+  function ask(text, b, fn) {
+    const d = $('sure');
+    $('sureText').textContent = text;
+    d.returnValue = '';
+    d.onclose = async () => {
+      if (d.returnValue !== 'yes') return;
+      b.disabled = true; b.textContent = 'Saving…';
+      await fn();
+      b.disabled = false; b.textContent = 'Take slot';
+    };
+    d.showModal();
   }
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
@@ -277,24 +324,27 @@
     $('dayTitle').textContent = offset ? 'Tomorrow' : 'Today';
     view('day'); load();
   }
-   function card(id, d, empty, hour) {
+  function card(id, d, empty, date, hour) {
     $(id + 'Name').textContent = d ? d.name : empty;
-    const when = d ? (d.date === today ? 'Today' : d.date) + ', ' : '';
-    $(id + 'Time').textContent = when + label(d ? d.hour : hour);
+    const day = d ? d.date : date, h = d ? d.hour : hour;
+    const local = localDate(ukStart(day, h));
+    $(id + 'Time').textContent = (local === localDate(Date.now()) ? 'Today' : shortDay(local)) + ', ' + times(day, h);
   }
   function show(r) {
     today = r.today;
     range(r.counts);
     if (mode === 'day') $('dayTitle').textContent = nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' });
     const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }));
-    card('now', r.now, 'No one booked', h);
-    card('next', r.next, 'No upcoming booking', (h + 1) % 24);
+    card('now', r.now, 'No one booked', r.today, h);
+    card('next', r.next, 'No upcoming booking', h === 23 ? addDays(r.today, 1) : r.today, (h + 1) % 24);
     $('date').value = r.date;
         $('date').min = isAdmin ? '' : r.today;
     $('prev').disabled = !isAdmin && r.date <= r.today;
+    $('zone').hidden = !away(r.date, 12);
+    $('zone').textContent = 'Times are in your local time. The day follows the UK date.';
     ['mine', 'slots', 'members'].forEach(id => $(id).textContent = '');
     (r.mine || []).forEach(d => {
-      const li = item('mine', d.date + ', ' + label(d.hour));
+      const li = item('mine', shortDay(localDate(ukStart(d.date, d.hour))) + ', ' + times(d.date, d.hour));
       const start = Date.parse(d.date + 'T00:00:00Z') + d.hour * 3600000;
       const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '');
       open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 3600000));
@@ -304,16 +354,18 @@
     for (let h = 0; h < 24; h++) {
             if (!isAdmin && (r.date < r.today || (r.date === r.today && h < ukHour()))) continue;
       const s = r.slots.find(x => x.hour === h);
-      const li = item('slots', label(h));
+      const li = item('slots', slotTime(r.date, h));
       li.className = s ? 'booked' : 'free';
       const who = document.createElement('span');
-      who.textContent = s ? s.name : 'Available';
+      who.textContent = s ? 'Booked: ' + s.name : 'Available';
+      if (away(r.date, h)) { const uk = document.createElement('small'); uk.textContent = 'UK ' + fmt(h); li.append(uk); }
       li.append(who);
       if (isAdmin) {
-        if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h));
+        if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h) + ' UK time');
         button(li, 'Edit', () => edit(h, s || {}));
       } else if (!s && r.date >= r.today) {
-        confirmButton(li, 'Take slot', () => call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } }));
+        button(li, 'Take slot', () => ask(nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(h) + ' UK time' + (away(r.date, h) ? ' (your time: ' + slotTime(r.date, h) + ')' : ''), li.lastChild,
+          () => call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } })));
       }
     }
     const waiting = (r.members || []).filter(m => m.status !== 'Approved').length;
