@@ -74,12 +74,6 @@
   dialog { border:3px solid #ffd21f; border-radius:14px; padding:18px; width:min(320px,85vw); color:#0a2463; text-align:center; }
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
-  #loader { text-align:center; font-weight:700; }
-  select { font:inherit; min-height:44px; border-radius:10px; }
-  .picks { display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px; margin-bottom:10px; }
-  .picks label { border:2px solid #9cc4f0; border-radius:10px; padding:10px 6px; }
-  .picks input { width:auto; margin:0 4px 0 0; }
-  .loading :is(#homeView, #mineBox, #slots, #week, #month, #members) { opacity:.25; pointer-events:none; }
   .spin { display:block; width:40px; height:40px; margin:8px auto; border:5px solid #c9ddf7; border-top-color:#0d3f9c; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
 </style>
@@ -122,27 +116,12 @@
       <div class="card"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span></div>
       <div class="card"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span></div>
     </div>
-    <nav><button id="home">Home</button><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="repBtn">Repeat sewa</button><button id="memBtn">Members</button></nav>
-    <div id="loader" role="status" hidden><span class="spin"></span>Loading…</div>
-    <p><a id="wa" target="_blank" rel="noopener" hidden>Send confirmation on WhatsApp</a></p>
-    <div id="repeatBox" hidden>
-      <h2>Repeat sewa</h2>
-      <p><label>How often <select id="rType"><option value="day">Every day</option><option value="week">Every week</option></select></label></p>
-      <label><span id="rStartText">Start date</span><input type="date" id="rStart"></label>
-      <label>Number of weeks (up to 13)<input type="number" id="rWeeks" min="1" max="13" value="4" inputmode="numeric"></label>
-      <button id="rNext">Next</button>
-      <div id="rStep2" hidden>
-        <div id="rDayBox"><p>Days</p><div id="rDays" class="picks"></div></div>
-        <p>Times (UK time)</p><div id="rTimes" class="picks"></div>
-        <button id="rCheck">Check dates</button>
-      </div>
-      <p id="rResult" style="white-space:pre-line"></p>
-      <button id="rBook" hidden></button>
-    </div>
+    <nav><button id="home">Home</button><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button></nav>
     <div id="mineBox" hidden><h2>My upcoming duties</h2><ul id="mine"></ul></div>
     <div id="dayBox" hidden>
       <h2 id="dayTitle"></h2>
       <div class="row"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date"><button id="next" aria-label="Next day">›</button></div>
+      <p><a id="wa" target="_blank" rel="noopener" hidden>Send confirmation on WhatsApp</a></p>
       <p id="zone" class="hint" hidden></p>
       <ul id="slots"></ul>
     </div>
@@ -219,33 +198,25 @@
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;
   }
-  let busy = false, latest = 0;
-  const loading = on => { $('loader').hidden = !on; $('app').classList.toggle('loading', on); };
+  let busy = false;
   async function call(q, done) {
     const saving = q.a !== 'view';
     if (saving && busy) return say('Still saving, please wait…');
     if (saving) busy = true; document.body.style.cursor = 'progress';
     say('Please wait…');
-    const mine = ++latest;
-    const old = () => !saving && mine !== latest; // a newer screen was asked for
-    loading(!saving);
     try {
       const user = auth.currentUser;
       q.token = await user.getIdToken();
       const r = await send(q);
-      if (auth.currentUser !== user || old()) return; // logged out, or out of date
+      if (auth.currentUser !== user) return; // logged out while waiting
       say('');
       if (r.status !== 'ok') return gate(r.status);
       if (!entered) enter(r);
       done(r);
     } catch (e) {
-      if (old()) return;
       say(e.message);
       if (/log in again/.test(e.message)) signOut(auth);
-    } finally {
-      if (saving) busy = false;
-      if (mine === latest) { loading(false); document.body.style.cursor = ''; }
-    }
+    } finally { if (saving) busy = false; document.body.style.cursor = ''; }
   }
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
@@ -269,7 +240,7 @@
   }
   function enter(r) {
     entered = true; isAdmin = r.admin; screen('app');
-    $('myBtn').hidden = $('repBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; view('home');
+    $('myBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; view('home');
   }
   function load() { call({ a: 'view', date: $('date').value }, show); }
   function item(list, text) { const li = document.createElement('li'); li.append(text); $(list).append(li); return li; }
@@ -292,11 +263,10 @@
   }
   // Pop-up that asks before booking, and stays open while saving.
   let saving = false;
-  function ask(text, fn, title = 'Take this sewa slot?', yes = 'Yes, take it') {
+  function ask(text, fn) {
     const d = $('sure');
     const wait = on => { saving = on; $('sureLoad').hidden = !on; $('sureButtons').hidden = on; };
     $('sureText').textContent = text;
-    $('sureTitle').textContent = title; $('sureYes').textContent = yes;
     wait(false);
     $('sureNo').onclick = () => d.close();
     $('sureYes').onclick = async () => {
@@ -308,54 +278,6 @@
     d.oncancel = e => { if (saving) e.preventDefault(); }; // Esc or back button
     d.showModal();
   }
-  const done = message => r => {
-    show(r); say(message);
-    $('wa').hidden = !r.whatsapp;
-    if (r.whatsapp) $('wa').href = r.whatsapp;
-  };
-
-  // Repeat sewa
-  const picks = (id, names) => names.forEach((n, i) => {
-    const l = document.createElement('label'), c = document.createElement('input');
-    c.type = 'checkbox'; c.value = i; l.append(c, n); $(id).append(l);
-  });
-  picks('rDays', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-  picks('rTimes', Array.from({ length: 24 }, (_, h) => fmt(h)));
-  const picked = id => [...$(id).querySelectorAll('input:checked')].map(c => Number(c.value));
-  const clearCheck = () => { $('rResult').textContent = ''; $('rBook').hidden = true; };
-  $('repeatBox').onchange = () => {
-    clearCheck();
-    const weekly = $('rType').value === 'week';
-    $('rDayBox').hidden = !weekly;
-    $('rStartText').textContent = weekly ? 'Start week (pick any day in it)' : 'Start date';
-  };
-  $('repBtn').onclick = () => {
-    view('repeat'); say(''); $('wa').hidden = true; $('rStep2').hidden = true; clearCheck();
-    $('rStart').min = today; $('rStart').value = $('rStart').value || today;
-    $('repeatBox').onchange();
-  };
-  $('rNext').onclick = () => { $('rStep2').hidden = false; };
-  const request = confirm => ({ a: 'repeat', type: $('rType').value, start: $('rStart').value,
-    weeks: Number($('rWeeks').value), days: picked('rDays'), hours: picked('rTimes'), confirm: confirm });
-  const list = a => a.map(x => shortDay(x.date) + ', ' + fmt(x.hour)).join('\n');
-  $('rCheck').onclick = async () => {
-    clearCheck();
-    const q = request(false);
-    $('rCheck').disabled = true; $('rCheck').textContent = 'Checking…';
-    await call(q, r => {
-      const { free, taken } = r.preview;
-      $('rResult').textContent = (free.length ? 'Free:\n' + list(free) : 'No free slots.')
-        + (taken.length ? '\n\nAlready booked, will be skipped:\n' + list(taken) : '');
-      if (!free.length) return;
-      const text = 'Book ' + free.length + (free.length === 1 ? ' slot' : ' slots');
-      $('rBook').textContent = text; $('rBook').hidden = false;
-      $('rBook').onclick = () => ask(text + ' (UK time)', () => call({ ...q, confirm: true }, res => {
-        clearCheck(); done('Repeat sewa saved.')(res); view('mine');
-      }), 'Confirm repeat sewa?', 'Yes, book');
-    });
-    $('rCheck').disabled = false; $('rCheck').textContent = 'Check dates';
-  };
-
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
     const a = document.createElement('a');
@@ -400,10 +322,9 @@
     $('homeView').hidden = v !== 'home';
     $('dayBox').hidden = v !== 'day';
     $('mineBox').hidden = v !== 'mine';
-    $('repeatBox').hidden = v !== 'repeat';
     $('memberBox').hidden = v !== 'members';
     $('rangeBox').hidden = v !== 'week' && v !== 'month';
-    const tab = { home: 'home', day: 'today', week: 'weekBtn', month: 'cal', mine: 'myBtn', repeat: 'repBtn', members: 'memBtn' }[v];
+    const tab = { home: 'home', day: 'today', week: 'weekBtn', month: 'cal', mine: 'myBtn', members: 'memBtn' }[v];
     document.querySelectorAll('#app nav button').forEach(b => b.className = b.id === tab ? 'on' : '');
     mode = v;
   }
@@ -438,11 +359,6 @@
       const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '');
       open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 3600000));
       open(li, 'Phone calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
-      if (d.series) {
-        const what = shortDay(d.date) + ', ' + fmt(d.hour) + ' UK time';
-        button(li, 'Skip this date', () => ask(what, () => call({ a: 'skip', series: d.series, date: d.date, hour: d.hour }, done('Date skipped.')), 'Skip this date?', 'Yes, skip it'));
-        button(li, 'Stop repeating', () => ask('All coming dates in this repeat will be freed.', () => call({ a: 'stop', series: d.series }, done('Repeat stopped.')), 'Stop repeating?', 'Yes, stop'));
-      }
     });
     if (r.mine && !r.mine.length) item('mine', 'No upcoming duties.');
     for (let h = 0; h < 24; h++) {
