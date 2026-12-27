@@ -171,8 +171,9 @@
   }
   let busy = false;
   async function call(q, done) {
-    if (busy) return;
-    busy = true; document.body.style.cursor = 'progress';
+    const saving = q.a !== 'view';
+    if (saving && busy) return say('Still saving, please wait…');
+    if (saving) busy = true; document.body.style.cursor = 'progress';
     say('Please wait…');
     try {
       const user = auth.currentUser;
@@ -186,7 +187,7 @@
     } catch (e) {
       say(e.message);
       if (/log in again/.test(e.message)) signOut(auth);
-    } finally { busy = false; document.body.style.cursor = ''; }
+    } finally { if (saving) busy = false; document.body.style.cursor = ''; }
   }
   function screen(id) { document.body.classList.toggle('in', id === 'app'); ['auth', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
   function leave() { entered = false; $('wa').hidden = true; $('password').value = $('name').value = $('phone').value = ''; screen('auth'); }
@@ -211,6 +212,15 @@
   }
   function load() { call({ a: 'view', date: $('date').value }, show); }
   function item(list, text) { const li = document.createElement('li'); li.append(text); $(list).append(li); return li; }
+  function confirmButton(li, text, fn) {
+    button(li, text, () => {});
+    const b = li.lastChild;
+    b.onclick = () => {
+      if (b.dataset.sure) return fn();
+      b.dataset.sure = 1; b.textContent = 'Tap again to confirm';
+      setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 4000);
+    };
+  }
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
     const a = document.createElement('a');
@@ -303,7 +313,7 @@
         if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h));
         button(li, 'Edit', () => edit(h, s || {}));
       } else if (!s && r.date >= r.today) {
-        button(li, 'Take slot', () => confirm('Take the duty on ' + nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + label(h) + '?') && call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } }));
+        confirmButton(li, 'Take slot', () => call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } }));
       }
     }
     const waiting = (r.members || []).filter(m => m.status !== 'Approved').length;
@@ -312,7 +322,7 @@
       const li = item('members', m.name + ', ' + m.email + ', ' + m.phone);
       if (m.status !== 'Approved') button(li, 'Approve', () => call({ a: 'approve', uid: m.uid, date: r.date }, show));
       else link(li, m.phone, 'Waheguru Ji. You are approved for Simran Duties.');
-      button(li, 'Remove', () => { if (confirm('Remove ' + m.name + '?')) call({ a: 'remove', uid: m.uid, date: r.date }, show); });
+      confirmButton(li, 'Remove', () => call({ a: 'remove', uid: m.uid, date: r.date }, show));
     });
   }
   function edit(hour, s) {
