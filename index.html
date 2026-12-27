@@ -74,6 +74,8 @@
   dialog { border:3px solid #ffd21f; border-radius:14px; padding:18px; width:min(320px,85vw); color:#0a2463; text-align:center; }
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
+  .spin { display:block; width:40px; height:40px; margin:8px auto; border:5px solid #c9ddf7; border-top-color:#0d3f9c; border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -131,10 +133,11 @@
 <dialog id="sure" aria-labelledby="sureTitle">
   <h2 id="sureTitle">Take this slot?</h2>
   <p id="sureText"></p>
-  <form method="dialog">
-    <button value="yes">Yes, take it</button>
-    <button value="no" class="plain" autofocus>Cancel</button>
-  </form>
+  <div id="sureLoad" role="status" hidden><span class="spin"></span>Saving…</div>
+  <div id="sureButtons">
+    <button id="sureYes">Yes, take it</button>
+    <button id="sureNo" class="plain" autofocus>Cancel</button>
+  </div>
 </dialog>
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
@@ -255,17 +258,21 @@
       reset();
     };
   }
-  // Pop-up that asks before booking.
-  function ask(text, b, fn) {
+  // Pop-up that asks before booking, and stays open while saving.
+  let saving = false;
+  function ask(text, fn) {
     const d = $('sure');
+    const wait = on => { saving = on; $('sureLoad').hidden = !on; $('sureButtons').hidden = on; };
     $('sureText').textContent = text;
-    d.returnValue = '';
-    d.onclose = async () => {
-      if (d.returnValue !== 'yes') return;
-      b.disabled = true; b.textContent = 'Saving…';
+    wait(false);
+    $('sureNo').onclick = () => d.close();
+    $('sureYes').onclick = async () => {
+      wait(true);
       await fn();
-      b.disabled = false; b.textContent = 'Take slot';
+      wait(false);
+      d.close();
     };
+    d.oncancel = e => { if (saving) e.preventDefault(); }; // Esc or back button
     d.showModal();
   }
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
@@ -364,7 +371,7 @@
         if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h) + ' UK time');
         button(li, 'Edit', () => edit(h, s || {}));
       } else if (!s && r.date >= r.today) {
-        button(li, 'Take slot', () => ask(nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(h) + ' UK time' + (away(r.date, h) ? ' (your time: ' + slotTime(r.date, h) + ')' : ''), li.lastChild,
+        button(li, 'Take slot', () => ask(nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(h) + ' UK time' + (away(r.date, h) ? ' (your time: ' + slotTime(r.date, h) + ')' : ''), 
           () => call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } })));
       }
     }
