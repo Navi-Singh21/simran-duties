@@ -104,7 +104,7 @@
       <input id="phone" aria-label="Phone number" type="tel" placeholder="Phone, e.g. 07700 900123" autocomplete="tel">
       <button id="join">Ask to join</button>
     </div>
-    <button id="check" hidden>Refresh Page</button>
+    <button id="check" hidden>Check again</button>
     <button id="resend" class="plain" hidden>Send the link again</button>
     <button id="leaveBtn" class="plain">Log out</button>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
@@ -218,12 +218,13 @@
       if (/log in again/.test(e.message)) signOut(auth);
     } finally { if (saving) busy = false; document.body.style.cursor = ''; }
   }
-  function screen(id) { document.body.classList.toggle('in', id === 'app'); ['auth', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
+  let waitTimer;
+  function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
   function leave() { entered = false; $('wa').hidden = true; $('password').value = $('name').value = $('phone').value = ''; screen('auth'); }
   function gate(kind) {
     entered = false;
     screen('gate');
-    $('gateTitle').textContent = { verify: 'Check your email', new: 'Join the duty list', pending: 'Waiting for approval', wait: 'One moment' }[kind];
+    $('gateTitle').textContent = { verify: 'Check your email', new: 'Join the duty list', pending: 'Waiting for approval', wait: 'One moment please' }[kind];
     $('gateText').textContent = {
       verify: 'Tap the link we sent to ' + auth.currentUser.email + ', then press Check again. Look in your junk folder too.',
       new: 'Tell us who you are. The admin will then approve you.',
@@ -231,7 +232,9 @@
       wait: ''
     }[kind];
     $('joinBox').hidden = kind !== 'new';
-    $('check').hidden = kind === 'new';
+    $('check').hidden = kind === 'new' || kind === 'wait';
+    // Offer Check again only if loading takes 30 seconds.
+    if (kind === 'wait') waitTimer = setTimeout(() => { $('check').hidden = false; }, 30000);
     $('resend').hidden = kind !== 'verify';
     if (kind === 'new' && !$('name').value) $('name').value = auth.currentUser.displayName || '';
   }
