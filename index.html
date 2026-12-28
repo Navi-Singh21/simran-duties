@@ -273,12 +273,18 @@
       const res = await fetch('https://api.banidb.com/v2/random');
       if (!res.ok) throw new Error('bad response');
       const data = await res.json();
-      const v = data.verse || data;
-      const gurmukhi = (v.verse && (v.verse.unicode || v.verse.gurmukhi)) || v.unicode || '';
-      const english = (v.translation && v.translation.english && (v.translation.english.default || v.translation.english.bdb)) || '';
-      if (!gurmukhi) throw new Error('no verse');
-      box.textContent = gurmukhi + (english ? '\n\n' + english : '');
-      $('baniRef').textContent = (v.source && (v.source.english || v.source.unicode)) || '';
+      // BaniDB returns a whole shabad: a list of verses, each with its Gurmukhi and English.
+      const lines = (data.verses || []).map(x => {
+        const g = x.verse && x.verse.unicode;
+        const t = x.translation && x.translation.en;
+        const e = t && (t.bdb || t.ssk || t.ms);
+        return g ? g + (e ? '\n' + e : '') : '';
+      }).filter(Boolean);
+      if (!lines.length) throw new Error('no verses');
+      box.textContent = lines.join('\n\n');
+      const info = data.shabadInfo || {};
+      $('baniRef').textContent = [info.raag && info.raag.english, info.writer && info.writer.english, info.pageNo ? 'Ang ' + info.pageNo : '']
+        .filter(Boolean).join(' · ');
     } catch (e) {
       box.textContent = 'Bani could not be loaded right now.';
     }
