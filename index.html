@@ -38,6 +38,9 @@
   #slots li.booked { background:#e1e4ea; }
   .row { display:flex; gap:8px; align-items:center; }
   .row input { margin:0; text-align:center; }
+  #monthPick { flex:1; min-width:0; margin:0; text-align:center; font-weight:700; color:#0a2463; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%230d3f9c' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center; appearance:none; -webkit-appearance:none; padding-right:34px; border:2px solid #9cc4f0; border-radius:10px; font-size:1.05rem; cursor:pointer; }
+  #monthRow button { flex:0 0 52px; font-size:1.3rem; }
+  #monthRow button:disabled { opacity:.35; cursor:default; }
   #month { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
   #month button { padding:6px 0; min-width:0; }
   #month small { display:block; font-size:11px; }
@@ -128,7 +131,7 @@
       <p id="zone" class="hint" hidden></p>
       <ul id="slots"></ul>
     </div>
-    <div id="rangeBox" hidden><h2 id="rangeTitle"></h2><select id="monthPick" aria-label="Choose month" hidden></select><ul id="week"></ul><div id="month"></div></div>
+    <div id="rangeBox" hidden><h2 id="rangeTitle"></h2><div id="monthRow" class="row" hidden><button id="mPrev" aria-label="Previous month">‹</button><select id="monthPick" aria-label="Choose month"></select><button id="mNext" aria-label="Next month">›</button></div><ul id="week"></ul><div id="month"></div></div>
     <div id="memberBox" hidden><h2>Members</h2><ul id="members"></ul></div>
   </section>
 <footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
@@ -307,25 +310,39 @@
   const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   const nice = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', Object.assign({ timeZone: 'UTC' }, o));
   function openDay(d) { $('date').value = d; view('day'); load(); }
-  // Month dropdown: 3 months back to 12 months ahead.
+  // Month picker: this month and the next 12 months only.
   let monthStart = null;
   function fillMonths() {
     const sel = $('monthPick');
     if (sel.options.length) return;
     const [y, m] = today.split('-').map(Number);
-    for (let i = -3; i <= 12; i++) {
+    for (let i = 0; i <= 12; i++) {
       const d = new Date(Date.UTC(y, m - 1 + i, 1));
       const o = document.createElement('option');
       o.value = d.toISOString().slice(0, 10);
       o.textContent = nice(o.value, { month: 'long', year: 'numeric' });
       sel.append(o);
     }
-    sel.onchange = () => { monthStart = sel.value; load(); };
+    sel.onchange = () => pickMonth(sel.selectedIndex);
+    $('mPrev').onclick = () => pickMonth(sel.selectedIndex - 1);
+    $('mNext').onclick = () => pickMonth(sel.selectedIndex + 1);
+  }
+  function pickMonth(i) {
+    const sel = $('monthPick');
+    if (i < 0 || i >= sel.options.length) return;
+    monthStart = sel.options[i].value;
+    load();
   }
   function range(counts) {
     $('week').textContent = $('month').textContent = '';
-    $('monthPick').hidden = mode !== 'month';
-    if (mode === 'month') { fillMonths(); $('monthPick').value = monthStart || today.slice(0, 8) + '01'; }
+    $('monthRow').hidden = mode !== 'month';
+    if (mode === 'month') {
+      fillMonths();
+      $('monthPick').value = monthStart || today.slice(0, 8) + '01';
+      const i = $('monthPick').selectedIndex;
+      $('mPrev').disabled = i <= 0;
+      $('mNext').disabled = i >= $('monthPick').options.length - 1;
+    }
     if (mode === 'week') {
       $('rangeTitle').textContent = 'Next 7 days';
       for (let i = 0; i < 7; i++) {
