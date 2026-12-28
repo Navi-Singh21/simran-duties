@@ -74,6 +74,8 @@
   dialog { border:3px solid #ffd21f; border-radius:14px; padding:18px; width:min(320px,85vw); color:#0a2463; text-align:center; }
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
+  #loader { text-align:center; font-weight:700; }
+  .loading :is(#homeView, #mineBox, #slots, #week, #month, #members) { opacity:.25; pointer-events:none; }
   .spin { display:block; width:40px; height:40px; margin:8px auto; border:5px solid #c9ddf7; border-top-color:#0d3f9c; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
 </style>
@@ -117,6 +119,7 @@
       <div class="card"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span></div>
     </div>
     <nav><button id="home">Home</button><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button></nav>
+    <div id="loader" role="status" hidden><span class="spin"></span>Loading…</div>
     <div id="mineBox" hidden><h2>My upcoming duties</h2><ul id="mine"></ul></div>
     <div id="dayBox" hidden>
       <h2 id="dayTitle"></h2>
@@ -198,25 +201,33 @@
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;
   }
-  let busy = false;
+  let busy = false, latest = 0;
+  const loading = on => { $('loader').hidden = !on; $('app').classList.toggle('loading', on); };
   async function call(q, done) {
     const saving = q.a !== 'view';
     if (saving && busy) return say('Still saving, please wait…');
     if (saving) busy = true; document.body.style.cursor = 'progress';
     say('Please wait…');
+    const mine = ++latest;
+    const old = () => !saving && mine !== latest; // a newer screen was asked for
+    loading(!saving);
     try {
       const user = auth.currentUser;
       q.token = await user.getIdToken();
       const r = await send(q);
-      if (auth.currentUser !== user) return; // logged out while waiting
+      if (auth.currentUser !== user || old()) return; // logged out, or out of date
       say('');
       if (r.status !== 'ok') return gate(r.status);
       if (!entered) enter(r);
       done(r);
     } catch (e) {
+      if (old()) return;
       say(e.message);
       if (/log in again/.test(e.message)) signOut(auth);
-    } finally { if (saving) busy = false; document.body.style.cursor = ''; }
+    } finally {
+      if (saving) busy = false;
+      if (mine === latest) { loading(false); document.body.style.cursor = ''; }
+    }
   }
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
