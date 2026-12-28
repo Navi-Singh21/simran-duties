@@ -78,6 +78,7 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  .baniScroll { max-height:150px; overflow-y:auto; white-space:pre-line; line-height:1.6; font-size:1.05rem; text-align:center; margin:6px 0; -webkit-overflow-scrolling:touch; }
   .loading :is(#homeView, #mineBox, #slots, #week, #month, #members) { opacity:.25; pointer-events:none; }
   .spin { display:block; width:40px; height:40px; margin:8px auto; border:5px solid #c9ddf7; border-top-color:#0d3f9c; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
@@ -118,6 +119,7 @@
     <button id="out" class="plain">Log out</button>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
+      <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
       <div class="card"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span></div>
       <div class="card"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span></div>
     </div>
@@ -259,9 +261,29 @@
   }
   function enter(r) {
     entered = true; isAdmin = r.admin; screen('app');
+    loadBani();
     $('myBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; view('home');
   }
   // Shows the last data for this date at once, then refreshes it from the server.
+  // Random shabad from BaniDB (shown on Home only, not saved).
+  async function loadBani() {
+    const box = $('baniText');
+    box.textContent = 'Loading…'; $('baniRef').textContent = '';
+    try {
+      const res = await fetch('https://api.banidb.com/v2/random');
+      if (!res.ok) throw new Error('bad response');
+      const data = await res.json();
+      const v = data.verse || data;
+      const gurmukhi = (v.verse && (v.verse.unicode || v.verse.gurmukhi)) || v.unicode || '';
+      const english = (v.translation && v.translation.english && (v.translation.english.default || v.translation.english.bdb)) || '';
+      if (!gurmukhi) throw new Error('no verse');
+      box.textContent = gurmukhi + (english ? '\n\n' + english : '');
+      $('baniRef').textContent = (v.source && (v.source.english || v.source.unicode)) || '';
+    } catch (e) {
+      box.textContent = 'Bani could not be loaded right now.';
+    }
+  }
+  $('baniNext').onclick = loadBani;
   function load() {
     const d = $('date').value;
     if (cache[d]) show(cache[d]);
