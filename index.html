@@ -268,12 +268,17 @@
     call({ a: 'view', date: d }, r => { cache[d] = r; show(r); }, !!cache[d]);
   }
   // Checks the server for a slot just before booking, so a slot someone else took is not offered.
+  let checking = false;
   async function stillFree(date, hour) {
+    if (checking) return false; // one check at a time
+    checking = true;
     let free = true;
-    await call({ a: 'view', date }, r => {
-      cache[date] = r; show(r);
-      free = !r.slots.some(s => s.hour === hour);
-    }, true);
+    try {
+      await call({ a: 'view', date }, r => {
+        cache[date] = r; show(r);
+        free = !r.slots.some(s => s.hour === hour);
+      }); // spinner shows and the list is locked while checking
+    } finally { checking = false; }
     if (!free) say('Sorry, that slot has just been taken by someone else.');
     return free;
   }
