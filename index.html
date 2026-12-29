@@ -78,6 +78,15 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  .err { color:#c62828; font-size:.95rem; margin:4px 0 8px; text-align:left; }
+  .err:empty { display:none; }
+  .field { position:relative; }
+  .field input { padding-right:46px; width:100%; box-sizing:border-box; }
+  .x { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:36px; height:36px; margin:0; padding:0; border:0; border-radius:50%; background:#e6eefc; color:#0a2463; font-size:1.3rem; }
+  .phoneRow { display:flex; gap:6px; }
+  .phoneRow select { width:auto; flex:0 0 auto; min-height:44px; border-radius:10px; font:inherit; }
+  .phoneRow input { flex:1; min-width:0; }
+  #nextBook { margin-top:8px; }
   .baniScroll { max-height:150px; overflow-y:auto; white-space:pre-line; line-height:1.6; font-size:1.05rem; text-align:center; margin:6px 0; -webkit-overflow-scrolling:touch; }
   .loading :is(#homeView, #mineBox, #slots, #week, #month, #members) { opacity:.25; pointer-events:none; }
   .spin { display:block; width:40px; height:40px; margin:8px auto; border:5px solid #c9ddf7; border-top-color:#0d3f9c; border-radius:50%; animation:spin .8s linear infinite; }
@@ -93,7 +102,8 @@
     <p class="hint">Google not opening? Open this page in Chrome or Safari.</p>
     <p class="or">or use email</p>
     <nav><button id="tabIn" class="on">Log in</button><button id="tabUp">Sign up</button></nav>
-    <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email">
+    <div class="field"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="clearAll" class="x" aria-label="Clear email and password">×</button></div>
+    <p class="err" id="emailErr" role="alert"></p>
     <div class="pw"><input id="password" type="password" placeholder="Password (at least 8 characters)" aria-label="Password" autocomplete="current-password">
     <button type="button" id="showPw" class="plain">Show</button></div>
     <p><label><input type="checkbox" id="remember" style="width:auto" checked> Keep me logged in</label></p>
@@ -102,12 +112,21 @@
     <button id="forgot" class="plain">Forgot password?</button>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
   </section>
+  <section id="forgotSec" hidden>
+    <h2>Reset password</h2>
+    <p>Type your email and we will send you a reset link.</p>
+    <div class="field"><input id="fEmail" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="fClear" class="x" aria-label="Clear email">×</button></div>
+    <p class="err" id="fErr" role="alert"></p>
+    <button id="fSend">Send reset link</button>
+    <button id="fBack" class="plain">Back to log in</button>
+  </section>
   <section id="gate" hidden>
     <h2 id="gateTitle"></h2>
     <p id="gateText"></p>
     <div id="joinBox" hidden>
       <input id="name" placeholder="Your name" aria-label="Your name" autocomplete="name">
-      <input id="phone" aria-label="Phone number" type="tel" placeholder="Phone, e.g. 07700 900123" autocomplete="tel">
+      <div class="phoneRow"><select id="cc" aria-label="Country code"><option value="+44" selected>UK +44</option><option value="+91">India +91</option><option value="+92">Pakistan +92</option><option value="+1">USA/Canada +1</option><option value="+61">Australia +61</option><option value="+353">Ireland +353</option><option value="+49">Germany +49</option><option value="+971">UAE +971</option><option value="+65">Singapore +65</option><option value="+60">Malaysia +60</option><option value="+27">South Africa +27</option></select><input id="phone" aria-label="Phone number" type="tel" placeholder="Phone, e.g. 07700 900123" autocomplete="tel"></div>
+      <p class="err" id="phoneErr" role="alert"></p>
       <button id="join">Ask to join</button>
     </div>
     <button id="check" hidden>Check again</button>
@@ -120,8 +139,8 @@
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
-      <div class="card"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span></div>
-      <div class="card"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span></div>
+      <div class="card"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
+      <div class="card"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
     </div>
     <nav><button id="home">Home</button><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button></nav>
     <div id="loader" role="status" hidden><span class="spin"></span>Loading…</div>
@@ -138,6 +157,15 @@
   </section>
 <footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
 </main>
+<dialog id="editDlg" aria-labelledby="editTitle">
+  <h2 id="editTitle">Edit slot</h2>
+  <p id="editWhen"></p>
+  <label>Name (leave empty to free the slot)<input id="eName" autocomplete="off"></label>
+  <label>Phone (optional)<input id="ePhone" type="tel" autocomplete="off"></label>
+  <p class="err" id="eErr" role="alert"></p>
+  <button id="eSave">Save</button>
+  <button id="eCancel" class="plain">Cancel</button>
+</dialog>
 <dialog id="sure" aria-labelledby="sureTitle">
   <h2 id="sureTitle">Take this sewa slot?</h2>
   <p id="sureText"></p>
@@ -240,8 +268,8 @@
     }
   }
   let waitTimer;
-  function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
-  function leave() { for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('password').value = $('name').value = $('phone').value = ''; screen('auth'); }
+  function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
+  function leave() { for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('phoneErr').textContent = ''; screen('auth'); }
   function gate(kind) {
     entered = false;
     screen('gate');
@@ -422,7 +450,10 @@
     $('mineBox').hidden = v !== 'mine';
     $('memberBox').hidden = v !== 'members';
     $('rangeBox').hidden = v !== 'week' && v !== 'month';
-    const tab = { home: 'home', day: 'today', week: 'weekBtn', month: 'cal', mine: 'myBtn', members: 'memBtn' }[v];
+    // Today or Tomorrow is highlighted only when the day shown is that day.
+    const shown = $('date').value;
+    const tab = v === 'day' ? (shown === today ? 'today' : shown === addDays(today, 1) ? 'tomorrow' : '')
+      : { home: 'home', week: 'weekBtn', month: 'cal', mine: 'myBtn', members: 'memBtn' }[v];
     document.querySelectorAll('#app nav button').forEach(b => b.className = b.id === tab ? 'on' : '');
     mode = v;
   }
@@ -443,8 +474,8 @@
     range(r.counts);
     if (mode === 'day') $('dayTitle').textContent = nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' });
     const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }));
-    card('now', r.now, 'No one booked', r.today, h);
-    card('next', r.next, 'No upcoming booking', h === 23 ? addDays(r.today, 1) : r.today, (h + 1) % 24);
+    nowCard(r.nowSlot);
+    nextCard(r.nextSlot);
     $('date').value = r.date;
         $('date').min = isAdmin ? '' : r.today;
     $('prev').disabled = !isAdmin && r.date <= r.today;
@@ -457,6 +488,7 @@
       const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '');
       open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 3600000));
       open(li, 'Phone calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
+      button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this slot?', 'Yes, free it'));
     });
     if (r.mine && !r.mine.length) item('mine', 'No upcoming duties.');
     for (let h = 0; h < 24; h++) {
@@ -471,12 +503,10 @@
       if (isAdmin) {
         if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h) + ' UK time');
         button(li, 'Edit', () => edit(h, s || {}));
+      } else if (s && s.own && r.date >= r.today) {
+        button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: r.date, hour: h }, show), 'Unbook this slot?', 'Yes, free it'));
       } else if (!s && r.date >= r.today) {
-        button(li, 'Take sewa slot', async () => {
-          if (!await stillFree(r.date, h)) return;
-          ask(nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(h) + ' UK time' + (away(r.date, h) ? ' (your time: ' + slotTime(r.date, h) + ')' : ''),
-            () => call({ a: 'book', date: r.date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } }));
-        });
+        button(li, 'Take sewa slot', () => takeSlot(r.date, h));
       }
     }
     const waiting = (r.members || []).filter(m => m.status !== 'Approved').length;
@@ -488,12 +518,46 @@
       confirmButton(li, 'Remove', () => call({ a: 'remove', uid: m.uid, date: r.date }, show));
     });
   }
+  // Admin edit form (replaces the old browser prompts, which did not work reliably on phones).
+  let editing = null;
   function edit(hour, s) {
-    const name = prompt('Name (leave empty to free the slot)', s.name || '');
-    if (name === null) return;
-    const phone = name ? prompt('Phone number (optional)', s.phone || '') : '';
-    if (phone === null) return;
-    call({ a: 'set', date: $('date').value, hour: hour, name: name, phone: phone }, show);
+    editing = { hour, date: $('date').value };
+    $('editWhen').textContent = nice(editing.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmt(hour) + ' UK time';
+    $('eName').value = s.name || ''; $('ePhone').value = s.phone || ''; $('eErr').textContent = '';
+    $('editDlg').showModal();
+  }
+  $('eCancel').onclick = () => $('editDlg').close();
+  $('eSave').onclick = () => {
+    const name = $('eName').value.trim(), raw = $('ePhone').value.trim();
+    const digits = raw.replace(/\D/g, '');
+    if (name && digits && (digits.length < 9 || digits.length > 14)) return ($('eErr').textContent = 'Enter a valid phone number.');
+    $('editDlg').close();
+    call({ a: 'set', date: editing.date, hour: editing.hour, name: name, phone: name ? raw : '' }, show);
+  };
+
+  // Book the slot after a check that nobody else took it.
+  async function takeSlot(date, h) {
+    if (!await stillFree(date, h)) return;
+    ask(nice(date, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + slotTime(date, h) + (away(date, h) ? ' (UK ' + fmt(h) + ')' : ''),
+      () => call({ a: 'book', date, hour: h }, res => { show(res); say('Slot saved.'); if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; } }));
+  }
+  // The slot for the current hour, shown even when nobody has booked it yet.
+  function nowCard(n) {
+    $('nowBook').hidden = !n || !!n.name || isAdmin;
+    $('nowBook').onclick = () => n && takeSlot(n.date, n.hour);
+    if (!n) { $('nowName').textContent = 'No one booked'; $('nowTime').textContent = ''; return; }
+    const local = localDate(ukStart(n.date, n.hour));
+    $('nowName').textContent = n.name || 'Not booked yet';
+    $('nowTime').textContent = (local === localDate(Date.now()) ? 'Today' : shortDay(local)) + ', ' + times(n.date, n.hour);
+  }
+  // Next time slot after now, shown even when nobody has booked it yet.
+  function nextCard(n) {
+    $('nextBook').hidden = !n || !!n.name || isAdmin;
+    $('nextBook').onclick = () => n && takeSlot(n.date, n.hour);
+    if (!n) { $('nextName').textContent = 'No upcoming slot'; $('nextTime').textContent = ''; return; }
+    const local = localDate(ukStart(n.date, n.hour));
+    $('nextName').textContent = n.name || 'Not booked yet';
+    $('nextTime').textContent = (local === localDate(Date.now()) ? 'Today' : shortDay(local)) + ', ' + times(n.date, n.hour);
   }
   function tab(up) {
     $('signup').hidden = !up;
@@ -509,15 +573,33 @@
   const verifyMail = () => sendEmailVerification(auth.currentUser).then(() => say('Link sent.')).catch(oops);
   $('remember').onchange = () => setPersistence(auth, $('remember').checked ? browserLocalPersistence : browserSessionPersistence);
   $('google').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(oops);
-  $('login').onclick = () => { say('Please wait…'); signInWithEmailAndPassword(auth, email(), $('password').value).catch(oops); };
+  $('login').onclick = () => { if (badEmail(email(), 'emailErr')) return; say('Please wait…'); signInWithEmailAndPassword(auth, email(), $('password').value).catch(oops); };
   $('signup').onclick = () => {
+    if (badEmail(email(), 'emailErr')) return;
     if ($('password').value.length < 8) return say('Use at least 8 characters for your password.');
     say('Please wait…');
     createUserWithEmailAndPassword(auth, email(), $('password').value).then(verifyMail).catch(oops);
   };
+  // Email check: shows a red message under the field.
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function badEmail(v, errId) {
+    const e = !v ? 'Enter your email address.' : !EMAIL_RE.test(v) ? 'Enter a valid email address, like name@example.com.' : '';
+    $(errId).textContent = e;
+    return !!e;
+  }
+  $('email').oninput = () => ($('emailErr').textContent = '');
+  $('clearAll').onclick = () => { $('email').value = ''; $('password').value = ''; $('emailErr').textContent = ''; $('email').focus(); };
   $('forgot').onclick = () => {
-    if (!email()) return say('Type your email first.');
-    sendPasswordResetEmail(auth, email()).then(() => say('If that email has an account, a reset link is on its way.')).catch(oops);
+    $('fEmail').value = email(); $('fErr').textContent = '';
+    screen('forgotSec');
+  };
+  $('fClear').onclick = () => { $('fEmail').value = ''; $('fErr').textContent = ''; $('fEmail').focus(); };
+  $('fBack').onclick = () => { screen('auth'); say(''); };
+  $('fEmail').oninput = () => ($('fErr').textContent = '');
+  $('fSend').onclick = () => {
+    const v = $('fEmail').value.trim();
+    if (badEmail(v, 'fErr')) return;
+    sendPasswordResetEmail(auth, v).then(() => say('If that email has an account, a reset link is on its way.')).catch(oops);
   };
   $('resend').onclick = verifyMail;
   $('showPw').onclick = () => {
@@ -529,7 +611,15 @@
   onEnter('email', () => $('password').focus());
   onEnter('password', () => $($('signup').hidden ? 'login' : 'signup').click());
   onEnter('phone', () => $('join').click());
-  $('join').onclick = () => call({ a: 'join', name: $('name').value, phone: $('phone').value }, show);
+  $('phone').oninput = () => ($('phoneErr').textContent = '');
+  $('join').onclick = () => {
+    // Country code from the dropdown (UK by default), unless the number is typed with a + sign.
+    const raw = $('phone').value.trim();
+    const full = raw.startsWith('+') ? '+' + raw.replace(/\D/g, '') : $('cc').value + raw.replace(/\D/g, '').replace(/^0+/, '');
+    const n = full.replace(/\D/g, '').length;
+    if (!raw || n < 10 || n > 15) return ($('phoneErr').textContent = 'Enter a valid phone number.');
+    call({ a: 'join', name: $('name').value, phone: full }, show);
+  };
   $('check').onclick = async () => {
     try {
       await auth.currentUser.reload();
@@ -538,6 +628,13 @@
       load();
     } catch (e) { oops(e); }
   };
+  // Pull down from the top of the page to refresh.
+  let pullFrom = null;
+  document.addEventListener('touchstart', e => { pullFrom = window.scrollY <= 0 && entered ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (pullFrom !== null && e.changedTouches[0].clientY - pullFrom > 90 && !document.querySelector('dialog[open]')) load();
+    pullFrom = null;
+  });
   $('out').onclick = $('leaveBtn').onclick = () => { say(''); signOut(auth); };
   onAuthStateChanged(auth, user => {
     if (!user) return leave();
