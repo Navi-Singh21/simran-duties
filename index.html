@@ -484,6 +484,8 @@
     range(r.counts);
     if (mode === 'day') $('dayTitle').textContent = nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' });
     const h = ukSlotNow();
+    // Slots start on the half hour. Old server code sends whole hours, which would show wrong times.
+    if ((r.nowSlot && r.nowSlot.hour % 30) || (r.nextSlot && r.nextSlot.hour % 30)) say('The server needs updating. Deploy the new Apps Script version.');
     nowCard(r.nowSlot);
     nextCard(r.nextSlot);
     $('date').value = r.date;
