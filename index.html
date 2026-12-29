@@ -47,6 +47,7 @@
   a { color:#166534; font-weight:700; }
   #msg { background:#fff; color:#a33a00; border-radius:8px; padding:8px; }
   #msg:empty { display:none; }
+  main { padding-bottom:60px; }
   [hidden] { display:none !important; }
   #google { background:#fff; }
   #gate button, #forgot { margin-bottom:8px; }
@@ -66,7 +67,7 @@
   #showPw { min-height:36px; }
   button:disabled { opacity:.5; cursor:default; }
   button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #ff9f1a; outline-offset:2px; }
-  #msg { position:fixed; z-index:10; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:520px; margin:auto; padding:12px; text-align:center; background:#0a2463; color:#fff; box-shadow:0 4px 16px #0006; }
+  #msg { position:fixed; z-index:10; pointer-events:none; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:520px; margin:auto; padding:12px; text-align:center; background:#0a2463; color:#fff; box-shadow:0 4px 16px #0006; }
   body.in header img { width:96px; }
   body.in header h1 { font-size:1.2rem; }
   body.in header p { font-size:1rem; }
@@ -78,11 +79,11 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  .field { position:relative; display:block; width:100%; margin-bottom:10px; }
+  .field input { display:block; width:100%; margin:0; box-sizing:border-box; padding-right:44px; }
+  .clr { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; border-radius:50%; background:#dbe7fb; color:#0a2463; font-size:1.2rem; line-height:28px; text-align:center; }
   .err { color:#c62828; font-size:.95rem; margin:4px 0 8px; text-align:left; }
   .err:empty { display:none; }
-  .field { position:relative; }
-  .field input { padding-right:46px; width:100%; box-sizing:border-box; }
-  .x { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:36px; height:36px; margin:0; padding:0; border:0; border-radius:50%; background:#e6eefc; color:#0a2463; font-size:1.3rem; }
   .phoneRow { display:flex; gap:6px; }
   .phoneRow select { width:auto; flex:0 0 auto; min-height:44px; border-radius:10px; font:inherit; }
   .phoneRow input { flex:1; min-width:0; }
@@ -102,7 +103,7 @@
     <p class="hint">Google not opening? Open this page in Chrome or Safari.</p>
     <p class="or">or use email</p>
     <nav><button id="tabIn" class="on">Log in</button><button id="tabUp">Sign up</button></nav>
-    <div class="field"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="clearAll" class="x" aria-label="Clear email and password">×</button></div>
+    <div class="field"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="clearEmail" class="clr" aria-label="Clear email" hidden>×</button></div>
     <p class="err" id="emailErr" role="alert"></p>
     <div class="pw"><input id="password" type="password" placeholder="Password (at least 8 characters)" aria-label="Password" autocomplete="current-password">
     <button type="button" id="showPw" class="plain">Show</button></div>
@@ -115,7 +116,7 @@
   <section id="forgotSec" hidden>
     <h2>Reset password</h2>
     <p>Type your email and we will send you a reset link.</p>
-    <div class="field"><input id="fEmail" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="fClear" class="x" aria-label="Clear email">×</button></div>
+    <div class="field"><input id="fEmail" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="fClear" class="clr" aria-label="Clear email" hidden>×</button></div>
     <p class="err" id="fErr" role="alert"></p>
     <button id="fSend">Send reset link</button>
     <button id="fBack" class="plain">Back to log in</button>
@@ -197,20 +198,28 @@
   const auth = getAuth(initializeApp(firebaseConfig));
   const $ = id => document.getElementById(id);
   let isAdmin = false, entered = false;
-  const fmt = h => ('0' + h).slice(-2) + ':00';
-  const label = h => fmt(h) + ' – ' + fmt((h + 1) % 24);
-  const say = m => $('msg').textContent = m;
+  // Slots are 30 minutes. A slot is its start in minutes after midnight, UK time (09:30 = 570).
+  const fmt = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
+  const label = m => fmt(m) + ' – ' + fmt((m + 30) % 1440);
+  // Status message at the bottom. It ignores touches, so it never blocks the page, and clears itself after 5 seconds.
+  let sayTimer;
+  const say = m => {
+    $('msg').textContent = m;
+    clearTimeout(sayTimer);
+    if (m) sayTimer = setTimeout(() => { $('msg').textContent = ''; }, 5000);
+  };
 
   // Duties are saved in UK time. These show them in the time of the phone or computer in use.
   const ukStart = (d, h) => {
-    const guess = Date.parse(d + 'T00:00:00Z') + h * 3600000;
-    const shown = Number(new Date(guess).toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }));
-    return guess - ((shown - h + 24) % 24) * 3600000;
+    const guess = Date.parse(d + 'T00:00:00Z') + h * 60000;
+    const [hh, mm] = new Date(guess).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number);
+    const off = (hh * 60 + mm - h + 1440) % 1440; // 0 in winter, 60 in summer
+    return guess - off * 60000;
   };
   const clock = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const localDate = ms => { const x = new Date(ms); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
   const shortDay = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
-  const times = (d, h) => clock(ukStart(d, h)) + ' – ' + clock(ukStart(d, h) + 3600000);
+  const times = (d, h) => clock(ukStart(d, h)) + ' – ' + clock(ukStart(d, h) + 1800000);
   const away = (d, h) => clock(ukStart(d, h)) !== fmt(h) || localDate(ukStart(d, h)) !== d;
   // Adds the day when it is a different date where the viewer is.
   const slotTime = (d, h) => times(d, h) + (localDate(ukStart(d, h)) !== d ? ' (' + shortDay(localDate(ukStart(d, h))) + ')' : '');
@@ -269,7 +278,7 @@
   }
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
-  function leave() { for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('phoneErr').textContent = ''; screen('auth'); }
+  function leave() { for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
   function gate(kind) {
     entered = false;
     screen('gate');
@@ -386,8 +395,9 @@
     li.append(a);
   }
   let today = '', mode = 'home';
-    const ukHour = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }));
-  const free = (d, counts) => (!isAdmin && d < today ? 0 : (!isAdmin && d === today ? 24 - ukHour() : 24) - (counts[d] || 0));
+    // Current 30-minute slot start, UK time, and the number of slots in a day.
+  const ukSlotNow = () => { const [hh, mm] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return Math.floor((hh * 60 + mm) / 30) * 30; };
+  const free = (d, counts) => (!isAdmin && d < today ? 0 : (!isAdmin && d === today ? 48 - ukSlotNow() / 30 : 48) - (counts[d] || 0));
   const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   const nice = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', Object.assign({ timeZone: 'UTC' }, o));
   function openDay(d) { $('date').value = d; view('day'); load(); }
@@ -473,7 +483,7 @@
     today = r.today;
     range(r.counts);
     if (mode === 'day') $('dayTitle').textContent = nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' });
-    const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }));
+    const h = ukSlotNow();
     nowCard(r.nowSlot);
     nextCard(r.nextSlot);
     $('date').value = r.date;
@@ -484,15 +494,15 @@
     ['mine', 'slots', 'members'].forEach(id => $(id).textContent = '');
     (r.mine || []).forEach(d => {
       const li = item('mine', shortDay(localDate(ukStart(d.date, d.hour))) + ', ' + times(d.date, d.hour));
-      const start = Date.parse(d.date + 'T00:00:00Z') + d.hour * 3600000;
+      const start = Date.parse(d.date + 'T00:00:00Z') + d.hour * 60000;
       const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '');
-      open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 3600000));
+      open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 1800000));
       open(li, 'Phone calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
       button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this slot?', 'Yes, free it'));
     });
     if (r.mine && !r.mine.length) item('mine', 'No upcoming duties.');
-    for (let h = 0; h < 24; h++) {
-            if (!isAdmin && (r.date < r.today || (r.date === r.today && h < ukHour()))) continue;
+    for (let h = 0; h < 1440; h += 30) {
+            if (!isAdmin && (r.date < r.today || (r.date === r.today && h < ukSlotNow()))) continue;
       const s = r.slots.find(x => x.hour === h);
       const li = item('slots', slotTime(r.date, h));
       li.className = s ? 'booked' : 'free';
@@ -587,15 +597,21 @@
     $(errId).textContent = e;
     return !!e;
   }
-  $('email').oninput = () => ($('emailErr').textContent = '');
-  $('clearAll').onclick = () => { $('email').value = ''; $('password').value = ''; $('emailErr').textContent = ''; $('email').focus(); };
   $('forgot').onclick = () => {
-    $('fEmail').value = email(); $('fErr').textContent = '';
+    $('fEmail').value = email(); $('fErr').textContent = ''; syncForgot();
     screen('forgotSec');
   };
-  $('fClear').onclick = () => { $('fEmail').value = ''; $('fErr').textContent = ''; $('fEmail').focus(); };
+  // Clear button inside the email fields. It shows only when there is text.
+  const clearBox = (inputId, btnId, errId) => {
+    const inp = $(inputId), btn = $(btnId);
+    const sync = () => { btn.hidden = !inp.value; };
+    inp.addEventListener('input', () => { $(errId).textContent = ''; sync(); });
+    btn.onclick = () => { inp.value = ''; $(errId).textContent = ''; sync(); inp.focus(); };
+    return sync;
+  };
+  const syncMain = clearBox('email', 'clearEmail', 'emailErr');
+  const syncForgot = clearBox('fEmail', 'fClear', 'fErr');
   $('fBack').onclick = () => { screen('auth'); say(''); };
-  $('fEmail').oninput = () => ($('fErr').textContent = '');
   $('fSend').onclick = () => {
     const v = $('fEmail').value.trim();
     if (badEmail(v, 'fErr')) return;
