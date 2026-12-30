@@ -213,7 +213,6 @@
             <div id="rCountWeek" hidden><p class="lbl">How many weeks?<span class="hint">Choose 4, 8 or 12 weeks. 12 weeks is selected for you.</span></p><div id="rWeeks" class="chips"></div></div>
             <p class="lbl">Times (UK time)</p>
             <div id="rTimes" class="chips"></div>
-            <p class="hint" id="rCountLine" aria-live="polite"></p>
             <p class="err" id="rErr" role="alert"></p>
             <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
           </div>
@@ -552,18 +551,19 @@
     return () => [...chosen];
   }
 
-  let flowMode = null, oPick = null, oDay = null, calSel = null, calMonth = '', calCounts = {};
+  let flowMode = null, oPicks = new Set(), oDay = null, calSel = null, calMonth = '', calCounts = {};
   let repType = 'day', repPreview = null, repQ = null, getDays = () => [], getWeeks = () => [12], getTimes = () => [];
   let routed = false; // set once per login, so Home is not forced again
   // Calendar goes up to 12 months ahead. Worked out when drawn, because the server date arrives after load.
-  const maxMonthStr = () => { const x = new Date(Date.parse(today + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 12); return x.toISOString().slice(0, 7) + '-01'; };
+  const todayUK = () => today || new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  const maxMonthStr = () => { const x = new Date(Date.parse(todayUK() + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 12); return x.toISOString().slice(0, 7) + '-01'; };
 
   function setBar(label, fn) {
     $('fPrimary').textContent = label; $('fPrimary').onclick = fn || null;
     $('flowBar').hidden = !label;
   }
   function refreshBar() {
-    if (flowMode === 'one') return oPick === null ? setBar('') : setBar('Book ' + slotTime(calSel, oPick), () => oneBook(calSel, oPick));
+    if (flowMode === 'one') return oPicks.size === 0 ? setBar('') : setBar('Book ' + oPicks.size + (oPicks.size === 1 ? ' slot' : ' slots'), oneBook);
     if (flowMode === 'rep') return repPreview && repPreview.free.length
       ? setBar('Book ' + repPreview.free.length + (repPreview.free.length === 1 ? ' slot' : ' slots'), repBook)
       : setBar('Check availability', repCheck);
@@ -576,9 +576,10 @@
     flowMode = 'one'; view('flow'); flowShow('body'); say('');
     $('chosenName').textContent = 'One-off sewa';
     $('flowOne').hidden = false; $('flowRep').hidden = true;
-    oPick = null; oDay = null; calSel = null;
+    oPicks = new Set(); oDay = null; calSel = null;
     $('oSlots').textContent = ''; $('oDayTitle').textContent = 'Choose a date';
-    calMonth = today.slice(0, 7) + '-01';
+    calMonth = todayUK().slice(0, 7) + '-01';
+    calRender();   // draw the calendar now; free counts fill in when the server replies
     calLoad();
     refreshBar();
   }
@@ -588,7 +589,7 @@
   function calRender() {
     const [y, m] = calMonth.split('-').map(Number);
     $('calTitle').textContent = nice(calMonth, { month: 'long', year: 'numeric' });
-    $('calPrev').disabled = calMonth <= today.slice(0, 7) + '-01';
+    $('calPrev').disabled = calMonth <= todayUK().slice(0, 7) + '-01';
     $('calNext').disabled = calMonth >= maxMonthStr();
     const g = $('calGrid'); g.textContent = '';
     const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -596,14 +597,14 @@
     for (let i = 0; i < lead; i++) g.append(document.createElement('span'));
     for (let day = 1; day <= n; day++) {
       const d = y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-      const left = d < today ? 0 : free(d, calCounts);
+      const left = d < todayUK() ? 0 : free(d, calCounts);
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'day' + (d === calSel ? ' sel' : '') + (d === today ? ' now' : '');
+      b.className = 'day' + (d === calSel ? ' sel' : '') + (d === todayUK() ? ' now' : '');
       b.innerHTML = '<b></b><small></small>';
       b.firstChild.textContent = String(day);
-      b.lastChild.textContent = d < today ? '' : (left > 0 ? left + ' free' : 'Full');
-      b.disabled = d < today || left <= 0;
+      b.lastChild.textContent = d < todayUK() ? '' : (left > 0 ? left + ' free' : 'Full');
+      b.disabled = d < todayUK() || left <= 0;
       b.onclick = () => calPick(d);
       g.append(b);
     }
@@ -611,7 +612,7 @@
   $('calPrev').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() - 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
   $('calNext').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
   function calPick(d) {
-    calSel = d; oPick = null;
+    calSel = d; oPicks = new Set();
     calRender();
     $('oDayTitle').textContent = nice(d, { weekday: 'long', day: 'numeric', month: 'long' });
     call({ a: 'view', date: d }, r => { calCounts = r.counts || {}; oDay = { d, r }; renderOne(d, r); calRender(); refreshBar(); });
@@ -630,20 +631,32 @@
       } else {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = oPick === m ? 'sel' : '';
-        b.textContent = oPick === m ? 'Selected' : 'Select';
-        b.onclick = () => { oPick = m; renderOne(d, r); refreshBar(); };
+        const on = oPicks.has(m);
+        b.className = on ? 'sel' : '';
+        b.textContent = on ? 'Selected' : 'Select';
+        b.onclick = () => { if (on) oPicks.delete(m); else oPicks.add(m); renderOne(d, r); refreshBar(); };
         li.append(b);
       }
     }
   }
-  async function oneBook(d, m) {
-    if (!await stillFree(d, m)) { calPick(d); return; }
-    ask(nice(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + slotTime(d, m) + (away(d, m) ? ' (UK ' + fmt(m) + ')' : ''),
-      () => call({ a: 'book', date: d, hour: m }, res => {
-        if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; }
-        showDone([{ date: d, hour: m }], []);
-      }));
+  // Books every selected slot of the day, one by one. Any slot that fails is listed at the end.
+  function oneBook() {
+    const d = calSel, list = [...oPicks].sort((x, y) => x - y);
+    if (!list.length) return;
+    const names = list.map(m => slotTime(d, m)).join(', ');
+    ask('Book ' + list.length + (list.length === 1 ? ' slot' : ' slots') + ' on ' + nice(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + names + '?', async () => {
+      const booked = [], failed = [];
+      for (const m of list) {
+        let ok = false;
+        await call({ a: 'book', date: d, hour: m }, res => {
+          ok = true;
+          if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; }
+        }, false, msg => failed.push(slotTime(d, m) + ': ' + msg));
+        if (ok) booked.push({ date: d, hour: m });
+      }
+      oPicks = new Set();
+      showDone(booked, [], failed);
+    }, 'Confirm booking?', 'Yes, book');
   }
 
   // Repeat: daily or weekly, check availability, then book.
@@ -677,15 +690,7 @@
   }
   $('rDaily').onclick = () => setRep('day');
   $('rWeekly').onclick = () => setRep('week');
-  // Shows how many slots the request will check, so the limit is clear before pressing the button.
-  function updateCount() {
-    const times = getTimes().length;
-    const days = repType === 'week' ? getWeeks()[0] * 7 * (getDays().length / 7) : Number($('rCount').value) || 0;
-    const slots = Math.round(days * times);
-    $('rCountLine').textContent = times && days ? 'This checks ' + slots.toLocaleString('en-GB') + ' slots (' + Math.round(days) + ' days × ' + times + ' times). The limit is 1,000.' : '';
-  }
   function repChanged() {
-    updateCount();
     repPreview = null;
     $('rResult').hidden = true; $('rErr').textContent = '';
     refreshBar();
@@ -723,9 +728,10 @@
     }), 'Confirm repeat sewa?', 'Yes, book');
   }
 
-  function showDone(booked, skipped) {
+  function showDone(booked, skipped, failed = []) {
     let text = 'Booked (' + booked.length + '):\n' + groupLines(booked);
     if (skipped.length) text += '\n\nAlready booked, skipped (' + skipped.length + '):\n' + groupLines(skipped);
+    if (failed.length) text += '\n\nCould not book:\n' + failed.join('\n');
     $('doneText').textContent = text;
     flowShow('done');
   }
