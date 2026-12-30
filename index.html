@@ -211,17 +211,18 @@
           <div class="row2"><button id="rDaily" class="pick">Daily</button><button id="rWeekly" class="pick">Weekly</button></div>
           <div id="rForm" hidden>
             <label>Start date<input type="date" id="rStart"></label>
+            <p class="err" id="rStartErr" role="alert"></p>
             <div id="rDaysBox" hidden><p class="lbl">Which days?</p><div id="rDays" class="chips"></div><p class="err" id="rDaysErr" role="alert"></p></div>
-            <div id="rCountDay" hidden><label>How many days?<input type="number" id="rCount" min="1" max="90" value="90" inputmode="numeric"></label></div>
+            <div id="rCountDay" hidden><label>How many days?<input type="number" id="rCount" min="1" max="90" value="90" inputmode="numeric"></label><p class="err" id="rCountErr" role="alert"></p></div>
             <div id="rCountWeek" hidden><p class="lbl">How many weeks?</p><div id="rWeeks" class="chips"></div></div>
             <p class="lbl">Times (your local time)</p>
             <div id="rTimes" class="chips"></div>
             <p class="err" id="rTimesErr" role="alert"></p>
-            <p class="err" id="rErr" role="alert"></p>
             <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
           </div>
         </div>
       </div>
+      <p class="err" id="rErr" role="alert"></p>
       <div id="flowBar" class="bar" hidden><button id="fPrimary" class="big"></button></div>
       <div id="flowDone" hidden>
         <h2>Booking completed</h2>
@@ -689,7 +690,7 @@
     $('rDaysBox').hidden = t !== 'week';
     $('rCountDay').hidden = t !== 'day';
     $('rCountWeek').hidden = t !== 'week';
-    $('rResult').hidden = true; $('rErr').textContent = ''; $('rDaysErr').textContent = ''; $('rTimesErr').textContent = '';
+    $('rResult').hidden = true; clearErrs();
     $('rStart').min = today;
     if (!$('rStart').value || $('rStart').value < today) $('rStart').value = today;
     $('rCount').value = '90';
@@ -705,20 +706,30 @@
   $('rDaily').onclick = () => setRep('day');
   $('rWeekly').onclick = () => setRep('week');
   function repChanged() {
-    $('rDaysErr').textContent = ''; $('rTimesErr').textContent = '';
+    clearErrs();
     repPreview = null;
     $('rResult').hidden = true; $('rErr').textContent = '';
     refreshBar();
+  }
+  const ERR_IDS = ['rStartErr', 'rCountErr', 'rDaysErr', 'rTimesErr'];
+  function clearErrs() { ERR_IDS.forEach(id => { $(id).textContent = ''; }); $('rErr').textContent = ''; }
+  // Each problem appears under its own field, and one line appears above the button.
+  function showErrs(list) {
+    clearErrs();
+    list.forEach(([id, msg]) => { $(id).textContent = msg; });
+    if (list.length) $('rErr').textContent = 'Please fix the fields marked in red.';
+    return list.length > 0;
   }
   function repCheck() {
     const max = repType === 'week' ? 13 : 90, unit = repType === 'week' ? 'weeks' : 'days';
     const count = repType === 'week' ? getWeeks()[0] : Number($('rCount').value);
     const q = { a: 'repeat', type: repType, start: $('rStart').value, count, days: getDays(), hours: getTimes(), confirm: false };
-    $('rErr').textContent = '';
-    if (!q.start || q.start < today) return ($('rErr').textContent = 'Choose a start date from today.');
-    if (!(count >= 1 && count <= max)) return ($('rErr').textContent = 'Choose 1 to ' + max + ' ' + unit + '.');
-    if (repType === 'week' && !q.days.length) return ($('rDaysErr').textContent = 'Choose at least one day of the week.');
-    if (!q.hours.length) return ($('rTimesErr').textContent = 'Choose at least one time.');
+    const errs = [];
+    if (!q.start || q.start < today) errs.push(['rStartErr', 'Choose a start date from today.']);
+    if (!(count >= 1 && count <= max)) errs.push(['rCountErr', 'Choose 1 to ' + max + ' ' + unit + '.']);
+    if (repType === 'week' && !q.days.length) errs.push(['rDaysErr', 'Choose at least one day of the week.']);
+    if (!q.hours.length) errs.push(['rTimesErr', 'Choose at least one time.']);
+    if (showErrs(errs)) return;
     call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); }, false, msg => { $('rErr').textContent = msg; $('rResult').hidden = true; });
   }
   function showRepResult() {
