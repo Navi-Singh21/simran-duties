@@ -79,6 +79,8 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  #loader { position:fixed; left:50%; top:45%; transform:translate(-50%,-50%); z-index:20; display:flex; align-items:center; gap:12px; background:#fff; color:#0a2463; border:2px solid #ffd21f; border-radius:14px; padding:14px 20px; box-shadow:0 6px 20px #0a246366; font-size:1.05rem; min-width:220px; justify-content:center; }
+  #loader[hidden] { display:none; }
   .banner { text-align:center; font-size:1.6rem; font-weight:700; color:#0a2463; background:#fff8dc; border:2px solid #ffd21f; border-radius:14px; padding:12px; margin-bottom:10px; }
   .chosen { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef6ff; border-radius:12px; padding:8px 12px; margin-bottom:10px; }
   .chosen button { width:auto; min-height:36px; margin:0; }
@@ -211,6 +213,7 @@
             <div id="rCountWeek" hidden><p class="lbl">How many weeks?<span class="hint">Choose 4, 8 or 12 weeks. 12 weeks is selected for you.</span></p><div id="rWeeks" class="chips"></div></div>
             <p class="lbl">Times (UK time)</p>
             <div id="rTimes" class="chips"></div>
+            <p class="hint" id="rCountLine" aria-live="polite"></p>
             <p class="err" id="rErr" role="alert"></p>
             <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
           </div>
@@ -225,7 +228,7 @@
         <div class="row2"><button id="doneAgain">Yes, book again</button><button id="doneHome" class="plain">No, go home</button></div>
       </div>
     </section>
-    <div id="loader" role="status" hidden><span class="spin"></span>Loading…</div>
+    <div id="loader" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loaderText">Loading…</span></div>
     <div id="mineBox" hidden><h2>My upcoming duties</h2><ul id="mine"></ul></div>
     <div id="dayBox" hidden>
       <h2 id="dayTitle"></h2>
@@ -330,18 +333,19 @@
     return reply.data;
   }
   let busy = false, latest = 0;
-  const loading = on => { $('loader').hidden = !on; $('app').classList.toggle('loading', on); };
+  // Shows a clear message while the app waits for the server.
+  const loadingLabel = q => ({ view: 'Loading…', repeat: 'Checking availability…', book: 'Saving your booking…', unbook: 'Freeing the slot…', set: 'Saving…', approve: 'Saving…', remove: 'Removing…', join: 'Sending your request…' })[q.a] || 'Please wait…';
+  const loading = (on, text) => { $('loaderText').textContent = text || 'Loading…'; $('loader').hidden = !on; $('app').classList.toggle('loading', on); };
   // Last data shown for each date, kept in memory only and cleared on any change or logout.
   const cache = {};
-  async function call(q, done, quiet = false) {
+  async function call(q, done, quiet = false, onErr = null) {
     const saving = q.a !== 'view';
     if (saving) for (const k in cache) delete cache[k];
     if (saving && busy) return say('Still saving, please wait…');
     if (saving) busy = true; document.body.style.cursor = 'progress';
-    say('Please wait…');
     const mine = ++latest;
     const old = () => !saving && mine !== latest; // a newer screen was asked for
-    loading(!saving && !quiet);
+    loading(!quiet, loadingLabel(q));
     try {
       const user = auth.currentUser;
       q.token = await user.getIdToken();
@@ -353,7 +357,7 @@
       done(r);
     } catch (e) {
       if (old()) return;
-      say(e.message);
+      if (onErr) onErr(e.message); else say(e.message);
       if (/log in again/.test(e.message)) signOut(auth);
       // Someone else took the slot first, or the time has passed: refresh the list.
       if (/just taken|has passed/.test(e.message)) load();
@@ -673,7 +677,15 @@
   }
   $('rDaily').onclick = () => setRep('day');
   $('rWeekly').onclick = () => setRep('week');
+  // Shows how many slots the request will check, so the limit is clear before pressing the button.
+  function updateCount() {
+    const times = getTimes().length;
+    const days = repType === 'week' ? getWeeks()[0] * 7 * (getDays().length / 7) : Number($('rCount').value) || 0;
+    const slots = Math.round(days * times);
+    $('rCountLine').textContent = times && days ? 'This checks ' + slots.toLocaleString('en-GB') + ' slots (' + Math.round(days) + ' days × ' + times + ' times). The limit is 1,000.' : '';
+  }
   function repChanged() {
+    updateCount();
     repPreview = null;
     $('rResult').hidden = true; $('rErr').textContent = '';
     refreshBar();
@@ -687,7 +699,7 @@
     if (!(count >= 1 && count <= max)) return ($('rErr').textContent = 'Choose 1 to ' + max + ' ' + unit + '.');
     if (repType === 'week' && !q.days.length) return ($('rErr').textContent = 'Choose at least one day.');
     if (!q.hours.length) return ($('rErr').textContent = 'Choose at least one time.');
-    call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); });
+    call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); }, false, msg => { $('rErr').textContent = msg; $('rResult').hidden = true; });
   }
   function showRepResult() {
     const pv = repPreview;
