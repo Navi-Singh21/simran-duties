@@ -630,7 +630,7 @@
     $('chosenName').textContent = 'One-off sewa';
     $('flowOne').hidden = false; $('flowRep').hidden = true;
     oPicks = new Set(); oDay = null; calSel = null;
-    $('calBox').hidden = false; $('calMini').hidden = true;
+    calFold(false);
     $('oSlots').textContent = ''; $('oDayTitle').textContent = 'Choose a date';
     calMonth = todayUK().slice(0, 7) + '-01';
     calRender();   // draw the calendar now; free counts fill in when the server replies
@@ -663,16 +663,22 @@
       g.append(b);
     }
   }
-  $('calChange').onclick = () => { $('calBox').hidden = false; $('calMini').hidden = true; };
+  $('calChange').onclick = () => calFold(false);
   $('calPrev').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() - 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
   $('calNext').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
+  // Fold the calendar into one line first, so the slots show straight away.
+  function calFold(on) {
+    $('calBox').style.display = on ? 'none' : '';
+    $('calMini').style.display = on ? 'flex' : 'none';
+  }
   function calPick(d) {
-    calSel = d; oPicks = new Set();
-    calRender();
-    $('calBox').hidden = true; $('calMini').hidden = false;
-    $('calMiniText').textContent = nice(d, { weekday: 'short', day: 'numeric', month: 'short' });
-    $('oDayTitle').textContent = nice(d, { weekday: 'long', day: 'numeric', month: 'long' });
-    call({ a: 'view', date: d }, r => { calCounts = r.counts || {}; oDay = { d, r }; renderOne(d, r); calRender(); refreshBar(); });
+    try {
+      calSel = d; oPicks = new Set();
+      calFold(true);
+      $('calMiniText').textContent = nice(d, { weekday: 'short', day: 'numeric', month: 'short' });
+      $('oDayTitle').textContent = nice(d, { weekday: 'long', day: 'numeric', month: 'long' });
+      call({ a: 'view', date: d }, r => { calCounts = r.counts || {}; oDay = { d, r }; renderOne(d, r); calRender(); refreshBar(); });
+    } catch (e) { say('Could not open that date: ' + e.message); }
   }
   function renderOne(d, r) {
     $('oSlots').textContent = '';
