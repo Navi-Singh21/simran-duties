@@ -279,7 +279,7 @@
     <div id="rangeBox" hidden><h2 id="rangeTitle"></h2><div id="monthRow" class="row" hidden><button id="mPrev" aria-label="Previous month">‹</button><select id="monthPick" aria-label="Choose month"></select><button id="mNext" aria-label="Next month">›</button></div><ul id="week"></ul><div id="month"></div></div>
     <div id="memberBox" hidden><h2>Members</h2><ul id="members"></ul></div>
   </section>
-<footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
+<footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh<br><small id="ver" style="font:12px sans-serif;opacity:.8">Version: fold-test-3</small></footer>
 </main>
 <dialog id="choice" aria-labelledby="chTitle">
   <h2 id="chTitle"></h2>
@@ -672,6 +672,7 @@
     $('calMini').style.display = on ? 'flex' : 'none';
   }
   function calPick(d) {
+    say('Opening ' + d + '…');
     try {
       calSel = d; oPicks = new Set();
       calFold(true);
