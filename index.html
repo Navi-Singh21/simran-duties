@@ -79,6 +79,12 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  .banner { text-align:center; }
+  .banner .bt { display:block; font-size:1.6rem; font-weight:700; color:#0a2463; }
+  .banner .bt::before, .banner .bt::after { content:''; display:inline-block; width:56px; height:2px; background:#d4a017; vertical-align:middle; margin:0 10px; }
+  #upcoming > small { display:inline-flex; align-items:center; gap:10px; }
+  #upcoming > small::before, #upcoming > small::after { content:''; width:48px; height:1px; background:#0a2463; }
+  .bani { background:rgba(10,36,99,.82); }
   #loader { position:fixed; left:50%; top:45%; transform:translate(-50%,-50%); z-index:20; display:flex; align-items:center; gap:12px; background:#fff; color:#0a2463; border:2px solid #ffd21f; border-radius:14px; padding:14px 20px; box-shadow:0 6px 20px #0a246366; font-size:1.05rem; min-width:220px; justify-content:center; }
   #loader[hidden] { display:none; }
   .banner { text-align:center; font-size:1.6rem; font-weight:700; color:#0a2463; background:#fff8dc; border:2px solid #ffd21f; border-radius:14px; padding:12px; margin-bottom:10px; }
@@ -181,7 +187,7 @@
     <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><button id="out" class="top">Log out</button></div>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
-      <div class="banner" id="banner">ਜੀ ਆਇਆਂ ਨੂੰ</div>
+      <div class="banner" id="banner"><span class="bt">ਜੀ ਆਇਆਂ ਨੂੰ</span></div>
       <button id="bookAnother" class="big">+ Book another sewa</button>
       <div class="card" id="upcoming"><small>Upcoming</small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul></div>
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
