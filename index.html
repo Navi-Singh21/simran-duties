@@ -120,6 +120,7 @@
   .chip input { width:auto; margin:0 4px 0 0; }
   .done { white-space:pre-line; background:#eef6ff; border-radius:12px; padding:12px; margin:10px 0; text-align:left; }
   #flow label { display:block; text-align:left; margin:8px 0; }
+  #flow input[type="date"], #flow input[type="number"] { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:6px 0 0; }
   .field { position:relative; display:block; width:100%; margin-bottom:10px; }
   .field input { display:block; width:100%; margin:0; box-sizing:border-box; padding-right:44px; }
   .clr { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; border-radius:50%; background:#dbe7fb; color:#0a2463; font-size:1.2rem; line-height:28px; text-align:center; }
@@ -210,11 +211,12 @@
           <div class="row2"><button id="rDaily" class="pick">Daily</button><button id="rWeekly" class="pick">Weekly</button></div>
           <div id="rForm" hidden>
             <label>Start date<input type="date" id="rStart"></label>
-            <div id="rDaysBox" hidden><p class="lbl">Which days?</p><div id="rDays" class="chips"></div></div>
-            <div id="rCountDay" hidden><label>How many days?<span class="hint">Up to 90 days. 90 is set for you, change it if you like.</span><input type="number" id="rCount" min="1" max="90" value="90" inputmode="numeric"></label></div>
-            <div id="rCountWeek" hidden><p class="lbl">How many weeks?<span class="hint">Choose 4, 8 or 12 weeks. 12 weeks is selected for you.</span></p><div id="rWeeks" class="chips"></div></div>
-            <p class="lbl">Times (UK time)</p>
+            <div id="rDaysBox" hidden><p class="lbl">Which days?</p><div id="rDays" class="chips"></div><p class="err" id="rDaysErr" role="alert"></p></div>
+            <div id="rCountDay" hidden><label>How many days?<input type="number" id="rCount" min="1" max="90" value="90" inputmode="numeric"></label></div>
+            <div id="rCountWeek" hidden><p class="lbl">How many weeks?</p><div id="rWeeks" class="chips"></div></div>
+            <p class="lbl">Times (your local time)</p>
             <div id="rTimes" class="chips"></div>
+            <p class="err" id="rTimesErr" role="alert"></p>
             <p class="err" id="rErr" role="alert"></p>
             <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
           </div>
@@ -673,6 +675,13 @@
     $('rForm').hidden = true; $('rDaily').classList.remove('on'); $('rWeekly').classList.remove('on');
     refreshBar();
   }
+  // Times are shown in the viewer's local time for the start date. The value kept is still the UK start.
+  function buildTimes() {
+    const ref = $('rStart').value || todayUK();
+    const items = Array.from({ length: 48 }, (_, i) => [i * 30, clock(ukStart(ref, i * 30))]);
+    getTimes = mkPicks('rTimes', items, true, getTimes());
+    $('rTimes').onpick = repChanged;
+  }
   function setRep(t) {
     repType = t; repPreview = null;
     $('rDaily').classList.toggle('on', t === 'day'); $('rWeekly').classList.toggle('on', t === 'week');
@@ -680,23 +689,23 @@
     $('rDaysBox').hidden = t !== 'week';
     $('rCountDay').hidden = t !== 'day';
     $('rCountWeek').hidden = t !== 'week';
-    $('rResult').hidden = true; $('rErr').textContent = '';
+    $('rResult').hidden = true; $('rErr').textContent = ''; $('rDaysErr').textContent = ''; $('rTimesErr').textContent = '';
     $('rStart').min = today;
     if (!$('rStart').value || $('rStart').value < today) $('rStart').value = today;
     $('rCount').value = '90';
     const days = [[0, 'Mon'], [1, 'Tue'], [2, 'Wed'], [3, 'Thu'], [4, 'Fri'], [5, 'Sat'], [6, 'Sun']];
-    const times = Array.from({ length: 48 }, (_, i) => [i * 30, fmt(i * 30)]);
     getDays = mkPicks('rDays', days, true, []);
     getWeeks = mkPicks('rWeeks', [[4, '4 weeks'], [8, '8 weeks'], [12, '12 weeks']], false, [12]);
-    getTimes = mkPicks('rTimes', times, true, []);
-    [$('rDays'), $('rWeeks'), $('rTimes')].forEach(box => { box.onpick = repChanged; });
-    $('rStart').oninput = repChanged;
+    buildTimes();
+    [$('rDays'), $('rWeeks')].forEach(box => { box.onpick = repChanged; });
+    $('rStart').oninput = () => { buildTimes(); repChanged(); };
     $('rCount').oninput = repChanged;
     refreshBar();
   }
   $('rDaily').onclick = () => setRep('day');
   $('rWeekly').onclick = () => setRep('week');
   function repChanged() {
+    $('rDaysErr').textContent = ''; $('rTimesErr').textContent = '';
     repPreview = null;
     $('rResult').hidden = true; $('rErr').textContent = '';
     refreshBar();
@@ -708,8 +717,8 @@
     $('rErr').textContent = '';
     if (!q.start || q.start < today) return ($('rErr').textContent = 'Choose a start date from today.');
     if (!(count >= 1 && count <= max)) return ($('rErr').textContent = 'Choose 1 to ' + max + ' ' + unit + '.');
-    if (repType === 'week' && !q.days.length) return ($('rErr').textContent = 'Choose at least one day.');
-    if (!q.hours.length) return ($('rErr').textContent = 'Choose at least one time.');
+    if (repType === 'week' && !q.days.length) return ($('rDaysErr').textContent = 'Choose at least one day of the week.');
+    if (!q.hours.length) return ($('rTimesErr').textContent = 'Choose at least one time.');
     call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); }, false, msg => { $('rErr').textContent = msg; $('rResult').hidden = true; });
   }
   function showRepResult() {
