@@ -79,6 +79,18 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; position:sticky; top:0; z-index:5; background:#0a2463; color:#fff; padding:10px 12px; border-radius:14px; margin-bottom:10px; }
+  .topbar button.top { width:auto; min-height:40px; margin:0; padding:0 16px; border-radius:10px; border:0; background:#ffd21f; color:#0a2463; font-weight:700; }
+  .topbar .brand { font-weight:700; font-size:1.05rem; }
+  .big { width:100%; min-height:56px; margin:8px 0; font-size:1.1rem; border-radius:14px; border:0; background:linear-gradient(135deg,#0a2463,#1d4ed8); color:#fff; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .list { list-style:none; padding:0; margin:6px 0; }
+  .list li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid #dbe7fb; }
+  .chips { display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:6px; margin-bottom:10px; }
+  .chip { border:2px solid #9cc4f0; border-radius:10px; padding:8px 4px; text-align:center; font-size:.95rem; }
+  .chip input { width:auto; margin:0 4px 0 0; }
+  .done { white-space:pre-line; background:#eef6ff; border-radius:12px; padding:12px; margin:10px 0; text-align:left; }
+  #flow label { display:block; text-align:left; margin:8px 0; }
   .field { position:relative; display:block; width:100%; margin-bottom:10px; }
   .field input { display:block; width:100%; margin:0; box-sizing:border-box; padding-right:44px; }
   .clr { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; border-radius:50%; background:#dbe7fb; color:#0a2463; font-size:1.2rem; line-height:28px; text-align:center; }
@@ -136,14 +148,55 @@
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
   </section>
   <section id="app" hidden>
-    <button id="out" class="plain">Log out</button>
+    <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><button id="out" class="top">Log out</button></div>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
+      <button id="bookAnother" class="big">+ Book another sewa</button>
+      <div class="card" id="welcome" hidden><b>No upcoming booking</b><button id="welcomeBook" class="big">Book a sewa</button></div>
+      <div class="card"><small>Your coming duties</small><ul id="coming" class="list"></ul></div>
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
-      <div class="card"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
-      <div class="card"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
+      <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
+      <div class="card" id="nextCard"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
     </div>
-    <nav><button id="home">Home</button><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button></nav>
+    <nav><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button></nav>
+    <section id="flow" hidden>
+      <div id="flowType">
+        <h2>Choose sewa</h2>
+        <button id="ftOne" class="big">One-off: one date</button>
+        <button id="ftRep" class="big">Repeat: daily or weekly</button>
+        <button id="ftBack" class="plain">Back to home</button>
+      </div>
+      <div id="flowOne" hidden>
+        <h2>One-off sewa</h2>
+        <label>Choose a date<input type="date" id="oDate"></label>
+        <p class="hint">Times are shown in your local time.</p>
+        <ul id="oSlots" class="list"></ul>
+        <button id="oBack" class="plain">Back</button>
+      </div>
+      <div id="flowRep" hidden>
+        <h2>Repeat sewa</h2>
+        <div class="row2"><button id="rDaily" class="big">Daily</button><button id="rWeekly" class="big">Weekly</button></div>
+        <div id="rForm" hidden>
+          <label>Start date<input type="date" id="rStart"></label>
+          <label>Number of <span id="rUnit">days</span><input type="number" id="rCount" min="1" max="90" value="7" inputmode="numeric"></label>
+          <div id="rDaysBox" hidden><p>Days</p><div id="rDays" class="chips"></div></div>
+          <p>Times (UK time)</p>
+          <div id="rTimes" class="chips"></div>
+          <p class="err" id="rErr" role="alert"></p>
+          <button id="rCheck">Check dates</button>
+          <div id="rPreview" class="done" hidden></div>
+          <button id="rBook" hidden>Book</button>
+        </div>
+        <button id="rBack" class="plain">Back</button>
+      </div>
+      <div id="flowDone" hidden>
+        <h2>Booking completed</h2>
+        <div id="doneText" class="done"></div>
+        <button id="doneCal" class="big">Open calendar</button>
+        <p>Do you want to book again?</p>
+        <div class="row2"><button id="doneAgain">Yes, book again</button><button id="doneHome" class="plain">No, go home</button></div>
+      </div>
+    </section>
     <div id="loader" role="status" hidden><span class="spin"></span>Loading…</div>
     <div id="mineBox" hidden><h2>My upcoming duties</h2><ul id="mine"></ul></div>
     <div id="dayBox" hidden>
@@ -158,6 +211,11 @@
   </section>
 <footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
 </main>
+<dialog id="choice" aria-labelledby="chTitle">
+  <h2 id="chTitle"></h2>
+  <p id="chText"></p>
+  <div id="chBtns"></div>
+</dialog>
 <dialog id="editDlg" aria-labelledby="editTitle">
   <h2 id="editTitle">Edit slot</h2>
   <p id="editWhen"></p>
@@ -278,7 +336,7 @@
   }
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
-  function leave() { for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
+  function leave() { routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
   function gate(kind) {
     entered = false;
     screen('gate');
@@ -298,6 +356,9 @@
   }
   function enter(r) {
     entered = true; isAdmin = r.admin; screen('app');
+    $('bookAnother').hidden = isAdmin;
+    // Now and Next on duty are for the admin only.
+    $('nowCard').hidden = $('nextCard').hidden = !isAdmin;
     loadBani();
     $('myBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; view('home');
   }
@@ -382,6 +443,154 @@
     d.oncancel = e => { if (saving) e.preventDefault(); }; // Esc or back button
     d.showModal();
   }
+  // ---- Booking flow: one-off or repeat, then a clear summary ----
+  const flowShow = id => ['flowType', 'flowOne', 'flowRep', 'flowDone'].forEach(x => { $(x).hidden = x !== id; });
+  const groupLines = list => {
+    const g = {};
+    list.forEach(x => { (g[x.date] = g[x.date] || []).push(x.hour); });
+    return Object.keys(g).map(d => nice(d, { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + g[d].map(m => slotTime(d, m)).join(', ')).join('\n');
+  };
+  function renderComing(list) {
+    $('coming').textContent = '';
+    $('welcome').hidden = list.length > 0;
+    if (!list.length) return; // the welcome card says there is no upcoming booking
+    list.forEach(d => {
+      const li = item('coming', nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + slotTime(d.date, d.hour));
+      open(li, 'Add to calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
+      button(li, 'Unbook', () => unbookDuty(d));
+    });
+  }
+  // Shows a small choice box and resolves with the index chosen (null if closed).
+  function choose(title, text, labels) {
+    return new Promise(resolve => {
+      const dlg = $('choice');
+      $('chTitle').textContent = title; $('chText').textContent = text;
+      const box = $('chBtns'); box.textContent = '';
+      labels.forEach((l, i) => {
+        const b = document.createElement('button');
+        b.textContent = l; if (i === labels.length - 1) b.className = 'plain';
+        b.onclick = () => { dlg.returnValue = String(i); dlg.close(); };
+        box.append(b);
+      });
+      dlg.returnValue = '';
+      dlg.onclose = () => resolve(dlg.returnValue === '' ? null : Number(dlg.returnValue));
+      dlg.showModal();
+    });
+  }
+  // Unbook one duty. A repeat duty asks whether to free only this date or all coming dates.
+  async function unbookDuty(d) {
+    if (!d.series) return ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this slot?', 'Yes, free it');
+    const c = await choose('Repeat sewa', 'Unbook only this date, or all coming dates of this repeat?', ['Only this date', 'All coming dates', 'Cancel']);
+    if (c === 0) return ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this date?', 'Yes, free it');
+    if (c === 1) return ask('Free all coming dates of this repeat?', () => call({ a: 'unbook', all: true, series: d.series }, show), 'Unbook all coming dates?', 'Yes, unbook all');
+  }
+  let routed = false; // set once per login, so Home is not forced again
+  function startFlow() { view('flow'); flowShow('flowType'); say(''); }
+  $('bookAnother').onclick = startFlow;
+  $('welcomeBook').onclick = startFlow;
+  $('ftOne').onclick = () => {
+    flowShow('flowOne');
+    $('oDate').min = today;
+    if (!$('oDate').value || $('oDate').value < today) $('oDate').value = today;
+    oneOffSlots();
+  };
+  $('ftRep').onclick = () => flowShow('flowRep');
+  $('ftBack').onclick = () => { view('home'); load(); };
+  $('oBack').onclick = $('rBack').onclick = () => flowShow('flowType');
+  $('oDate').onchange = oneOffSlots;
+  function oneOffSlots() {
+    const d = $('oDate').value;
+    $('oSlots').textContent = '';
+    if (d) call({ a: 'view', date: d }, r => renderOne(d, r));
+  }
+  function renderOne(d, r) {
+    $('oSlots').textContent = '';
+    for (let m = 0; m < 1440; m += 30) {
+      if (d < today || (d === today && m < ukSlotNow())) continue;
+      const s = r.slots.find(x => x.hour === m);
+      const li = item('oSlots', slotTime(d, m));
+      if (s && s.own) {
+        const note = document.createElement('small'); note.textContent = 'Yours'; li.append(note);
+        button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d, hour: m }, () => oneOffSlots()), 'Unbook this slot?', 'Yes, free it'));
+      } else if (s) {
+        const note = document.createElement('small'); note.textContent = 'Booked: ' + s.name; li.append(note);
+      } else {
+        button(li, 'Take', () => oneBook(d, m));
+      }
+    }
+  }
+  async function oneBook(d, m) {
+    if (!await stillFree(d, m)) return oneOffSlots();
+    ask(nice(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + slotTime(d, m) + (away(d, m) ? ' (UK ' + fmt(m) + ')' : ''),
+      () => call({ a: 'book', date: d, hour: m }, res => {
+        if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; }
+        showDone([{ date: d, hour: m }], []);
+      }));
+  }
+  function showDone(booked, skipped) {
+    let text = 'Booked (' + booked.length + '):\n' + groupLines(booked);
+    if (skipped.length) text += '\n\nAlready booked, skipped (' + skipped.length + '):\n' + groupLines(skipped);
+    $('doneText').textContent = text;
+    flowShow('flowDone');
+  }
+  $('doneCal').onclick = () => { monthStart = null; view('month'); load(); };
+  $('doneAgain').onclick = startFlow;
+  $('doneHome').onclick = () => { view('home'); load(); };
+
+  // Repeat
+  let repType = 'day';
+  const picked = id => [...$(id).querySelectorAll('input:checked')].map(c => Number(c.value));
+  function setRep(t) {
+    repType = t;
+    $('rForm').hidden = false;
+    $('rErr').textContent = ''; $('rPreview').hidden = true; $('rBook').hidden = true;
+    $('rDaysBox').hidden = t !== 'week';
+    $('rUnit').textContent = t === 'week' ? 'weeks' : 'days';
+    $('rCount').max = t === 'week' ? 13 : 90;
+    $('rStart').min = today;
+    if (!$('rStart').value || $('rStart').value < today) $('rStart').value = today;
+    if (!$('rTimes').children.length) buildChips();
+  }
+  function buildChips() {
+    const mk = (box, items) => items.forEach(([v, t]) => {
+      const l = document.createElement('label'); l.className = 'chip';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.value = v;
+      l.append(c, t); box.append(l);
+    });
+    mk($('rDays'), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n, i) => [i, n]));
+    mk($('rTimes'), Array.from({ length: 48 }, (_, i) => [i * 30, fmt(i * 30)]));
+  }
+  $('rDaily').onclick = () => setRep('day');
+  $('rWeekly').onclick = () => setRep('week');
+  const repQuery = confirm => ({ a: 'repeat', type: repType, start: $('rStart').value, count: Number($('rCount').value),
+    days: picked('rDays'), hours: picked('rTimes'), confirm });
+  $('rCheck').onclick = () => {
+    const q = repQuery(false), max = repType === 'week' ? 13 : 90, unit = repType === 'week' ? 'weeks' : 'days';
+    $('rErr').textContent = '';
+    if (!q.start || q.start < today) return ($('rErr').textContent = 'Choose a start date from today.');
+    if (!(q.count >= 1 && q.count <= max)) return ($('rErr').textContent = 'Choose 1 to ' + max + ' ' + unit + '.');
+    if (repType === 'week' && !q.days.length) return ($('rErr').textContent = 'Choose at least one day.');
+    if (!q.hours.length) return ($('rErr').textContent = 'Choose at least one time.');
+    call(q, r => showPreview(r.preview, q));
+  };
+  function showPreview(pv, q) {
+    $('rBook').hidden = true;
+    if (!pv.free.length) {
+      $('rPreview').hidden = true;
+      $('rErr').textContent = 'These times are already booked. Please select a different slot.';
+      return;
+    }
+    $('rPreview').hidden = false;
+    $('rPreview').textContent = 'Will book (' + pv.free.length + '):\n' + groupLines(pv.free)
+      + (pv.taken.length ? '\n\nAlready booked, will be skipped (' + pv.taken.length + '):\n' + groupLines(pv.taken) : '');
+    $('rBook').textContent = 'Book ' + pv.free.length + (pv.free.length === 1 ? ' slot' : ' slots');
+    $('rBook').hidden = false;
+    $('rBook').onclick = () => ask('Book ' + pv.free.length + ' slots?', () => call({ ...q, confirm: true }, res => {
+      if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; }
+      showDone(res.booked, res.skipped);
+    }), 'Confirm repeat sewa?', 'Yes, book');
+  }
+
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
     const a = document.createElement('a');
@@ -456,6 +665,7 @@
   }
   function view(v) {
     $('homeView').hidden = v !== 'home';
+    $('flow').hidden = v !== 'flow';
     $('dayBox').hidden = v !== 'day';
     $('mineBox').hidden = v !== 'mine';
     $('memberBox').hidden = v !== 'members';
@@ -486,6 +696,9 @@
     const h = ukSlotNow();
     // Slots start on the half hour. Old server code sends whole hours, which would show wrong times.
     if ((r.nowSlot && r.nowSlot.hour % 30) || (r.nextSlot && r.nextSlot.hour % 30)) say('The server needs updating. Deploy the new Apps Script version.');
+    if (r.mine) renderComing(r.mine);
+    // A member with no coming duties goes straight to the booking page after logging in.
+    if (r.mine && !r.mine.length && !routed) { routed = true; startFlow(); }
     nowCard(r.nowSlot);
     nextCard(r.nextSlot);
     $('date').value = r.date;
@@ -500,7 +713,7 @@
       const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '');
       open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 1800000));
       open(li, 'Phone calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
-      button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this slot?', 'Yes, free it'));
+      button(li, 'Unbook', () => unbookDuty(d));
     });
     if (r.mine && !r.mine.length) item('mine', 'No upcoming duties.');
     for (let h = 0; h < 1440; h += 30) {
