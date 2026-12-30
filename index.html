@@ -81,6 +81,9 @@
   #loader { text-align:center; font-weight:700; }
   #google .gicon { vertical-align:middle; margin-right:10px; }
   .tone-one { background:#2c5aa0 !important; }
+  .calMini { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e8eef8; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-weight:700; color:#0a2463; }
+  .calMini button { width:auto; min-height:36px; margin:0; }
+  #oBookInline, #rAct { width:100%; min-height:60px; margin:10px 0; }
   .tone-rep { background:#b8860b !important; }
   #flowType h2 { color:#0a2463; display:inline-block; border-bottom:3px solid #e8c25a; padding-bottom:4px; margin-bottom:12px; }
   #flow[data-mode="one"] .chosen { background:#e8eef8; border:1px solid #2c5aa0; }
@@ -225,13 +228,15 @@
       <div id="flowBody" hidden>
         <div class="chosen"><span id="chosenName"></span><button id="chBack" class="plain">← Change</button></div>
         <div id="flowOne" hidden>
-          <div class="cal">
+          <div class="cal" id="calBox">
             <div class="calHead"><button id="calPrev" class="plain" aria-label="Previous month">‹</button><b id="calTitle"></b><button id="calNext" class="plain" aria-label="Next month">›</button></div>
             <div class="calWeek"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
             <div id="calGrid" class="calGrid"></div>
           </div>
+          <div id="calMini" class="calMini" hidden><span id="calMiniText"></span><button id="calChange" class="plain">Change Date</button></div>
           <h3 id="oDayTitle">Choose a date</h3>
           <p class="hint">Times are shown in your local time.</p>
+          <button id="oBookInline" class="big tone-one" hidden></button>
           <ul id="oSlots" class="list"></ul>
         </div>
         <div id="flowRep" hidden>
@@ -245,6 +250,7 @@
             <p class="lbl">Times (your local time)</p>
             <div id="rTimes" class="chips"></div>
             <p class="err" id="rTimesErr" role="alert"></p>
+            <button id="rAct" class="big tone-rep" hidden></button>
             <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
           </div>
         </div>
@@ -598,12 +604,21 @@
     $('fPrimary').textContent = label; $('fPrimary').onclick = fn || null;
     $('flowBar').hidden = !label;
   }
+  function showAct(id, label, fn) { const b = $(id); b.hidden = !label; b.textContent = label; b.onclick = fn || null; }
+  // The main action appears right under the choice, so the user never has to scroll to find it.
   function refreshBar() {
-    if (flowMode === 'one') return oPicks.size === 0 ? setBar('') : setBar('Book ' + oPicks.size + (oPicks.size === 1 ? ' slot' : ' slots'), oneBook);
-    if (flowMode === 'rep') return repPreview && repPreview.free.length
-      ? setBar('Book ' + repPreview.free.length + (repPreview.free.length === 1 ? ' slot' : ' slots'), repBook)
-      : setBar('Check availability', repCheck);
     setBar('');
+    if (flowMode === 'one') {
+      showAct('oBookInline', oPicks.size === 0 ? '' : 'Book ' + oPicks.size + (oPicks.size === 1 ? ' slot' : ' slots'), oneBook);
+      showAct('rAct', '', null);
+    } else if (flowMode === 'rep') {
+      showAct('oBookInline', '', null);
+      if (repPreview && repPreview.free.length) showAct('rAct', 'Book ' + repPreview.free.length + (repPreview.free.length === 1 ? ' slot' : ' slots'), repBook);
+      else if (getTimes().length) showAct('rAct', 'Check availability', repCheck);
+      else showAct('rAct', '', null);
+    } else {
+      showAct('oBookInline', '', null); showAct('rAct', '', null);
+    }
   }
 
   function startFlow() { flowMode = null; delete $('flow').dataset.mode; view('flow'); flowShow('type'); say(''); }
@@ -613,6 +628,7 @@
     $('chosenName').textContent = 'One-off sewa';
     $('flowOne').hidden = false; $('flowRep').hidden = true;
     oPicks = new Set(); oDay = null; calSel = null;
+    $('calBox').hidden = false; $('calMini').hidden = true;
     $('oSlots').textContent = ''; $('oDayTitle').textContent = 'Choose a date';
     calMonth = todayUK().slice(0, 7) + '-01';
     calRender();   // draw the calendar now; free counts fill in when the server replies
@@ -645,11 +661,14 @@
       g.append(b);
     }
   }
+  $('calChange').onclick = () => { $('calBox').hidden = false; $('calMini').hidden = true; };
   $('calPrev').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() - 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
   $('calNext').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
   function calPick(d) {
     calSel = d; oPicks = new Set();
     calRender();
+    $('calBox').hidden = true; $('calMini').hidden = false;
+    $('calMiniText').textContent = nice(d, { weekday: 'short', day: 'numeric', month: 'short' });
     $('oDayTitle').textContent = nice(d, { weekday: 'long', day: 'numeric', month: 'long' });
     call({ a: 'view', date: d }, r => { calCounts = r.counts || {}; oDay = { d, r }; renderOne(d, r); calRender(); refreshBar(); });
   }
