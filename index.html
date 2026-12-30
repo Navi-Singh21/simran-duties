@@ -79,6 +79,31 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
+  .banner { text-align:center; font-size:1.6rem; font-weight:700; color:#0a2463; background:#fff8dc; border:2px solid #ffd21f; border-radius:14px; padding:12px; margin-bottom:10px; }
+  .chosen { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef6ff; border-radius:12px; padding:8px 12px; margin-bottom:10px; }
+  .chosen button { width:auto; min-height:36px; margin:0; }
+  .pick { min-height:48px; margin:6px 0; border-radius:12px; border:2px solid #9cc4f0; background:#fff; color:#0a2463; font-weight:700; }
+  .pick.on { background:#0a2463; color:#fff; border-color:#0a2463; }
+  .lbl { font-weight:700; color:#0a2463; margin:10px 0 4px; }
+  .chips { display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:6px; margin-bottom:10px; }
+  .chip { min-height:52px; margin:0; padding:6px 4px; border-radius:10px; border:2px solid #9cc4f0; background:#fff; color:#0a2463; }
+  .chip b { display:block; font-size:.95rem; }
+  .chip small { display:block; font-size:.7rem; }
+  .chip.sel { background:#0a2463; color:#fff; border-color:#0a2463; }
+  .list li button { width:auto; min-height:40px; margin:0; padding:0 14px; border-radius:10px; border:2px solid #0a2463; background:#fff; color:#0a2463; font-weight:700; }
+  .list li button.sel { background:#0a2463; color:#fff; }
+  .cal { border:1px solid #9cc4f0; border-radius:14px; padding:8px; margin-bottom:12px; }
+  .calHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .calHead button { width:44px; min-height:40px; margin:0; }
+  .calWeek, .calGrid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
+  .calWeek span { font-size:.8rem; color:#0a2463; font-weight:700; }
+  .calGrid .day { min-height:54px; padding:2px; margin:0; border-radius:10px; border:2px solid #dbe7fb; background:#fff; color:#0a2463; }
+  .calGrid .day b { display:block; }
+  .calGrid .day small { display:block; font-size:.65rem; }
+  .calGrid .day.now { border-color:#ffd21f; }
+  .calGrid .day.sel { background:#0a2463; color:#fff; border-color:#0a2463; }
+  .calGrid .day:disabled { opacity:.35; }
+  .bar { position:sticky; bottom:8px; margin-top:12px; }
   .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; position:sticky; top:0; z-index:5; background:#0a2463; color:#fff; padding:10px 12px; border-radius:14px; margin-bottom:10px; }
   .topbar button.top { width:auto; min-height:40px; margin:0; padding:0 16px; border-radius:10px; border:0; background:#ffd21f; color:#0a2463; font-weight:700; }
   .topbar .brand { font-weight:700; font-size:1.05rem; }
@@ -151,9 +176,9 @@
     <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><button id="out" class="top">Log out</button></div>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
+      <div class="banner" id="banner">ਜੀ ਆਇਆਂ ਨੂੰ</div>
       <button id="bookAnother" class="big">+ Book another sewa</button>
-      <div class="card" id="welcome" hidden><b>No upcoming booking</b><button id="welcomeBook" class="big">Book a sewa</button></div>
-      <div class="card"><small>Your coming duties</small><ul id="coming" class="list"></ul></div>
+      <div class="card" id="upcoming"><small>Upcoming</small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul></div>
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
       <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
       <div class="card" id="nextCard"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
@@ -164,31 +189,34 @@
         <h2>Choose sewa</h2>
         <button id="ftOne" class="big">One-off: one date</button>
         <button id="ftRep" class="big">Repeat: daily or weekly</button>
-        <button id="ftBack" class="plain">Back to home</button>
       </div>
-      <div id="flowOne" hidden>
-        <h2>One-off sewa</h2>
-        <label>Choose a date<input type="date" id="oDate"></label>
-        <p class="hint">Times are shown in your local time.</p>
-        <ul id="oSlots" class="list"></ul>
-        <button id="oBack" class="plain">Back</button>
-      </div>
-      <div id="flowRep" hidden>
-        <h2>Repeat sewa</h2>
-        <div class="row2"><button id="rDaily" class="big">Daily</button><button id="rWeekly" class="big">Weekly</button></div>
-        <div id="rForm" hidden>
-          <label>Start date<input type="date" id="rStart"></label>
-          <label>Number of <span id="rUnit">days</span><input type="number" id="rCount" min="1" max="90" value="7" inputmode="numeric"></label>
-          <div id="rDaysBox" hidden><p>Days</p><div id="rDays" class="chips"></div></div>
-          <p>Times (UK time)</p>
-          <div id="rTimes" class="chips"></div>
-          <p class="err" id="rErr" role="alert"></p>
-          <button id="rCheck">Check dates</button>
-          <div id="rPreview" class="done" hidden></div>
-          <button id="rBook" hidden>Book</button>
+      <div id="flowBody" hidden>
+        <div class="chosen"><span id="chosenName"></span><button id="chBack" class="plain">← Change</button></div>
+        <div id="flowOne" hidden>
+          <div class="cal">
+            <div class="calHead"><button id="calPrev" class="plain" aria-label="Previous month">‹</button><b id="calTitle"></b><button id="calNext" class="plain" aria-label="Next month">›</button></div>
+            <div class="calWeek"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+            <div id="calGrid" class="calGrid"></div>
+          </div>
+          <h3 id="oDayTitle">Choose a date</h3>
+          <p class="hint">Times are shown in your local time.</p>
+          <ul id="oSlots" class="list"></ul>
         </div>
-        <button id="rBack" class="plain">Back</button>
+        <div id="flowRep" hidden>
+          <div class="row2"><button id="rDaily" class="pick">Daily</button><button id="rWeekly" class="pick">Weekly</button></div>
+          <div id="rForm" hidden>
+            <label>Start date<input type="date" id="rStart"></label>
+            <div id="rDaysBox" hidden><p class="lbl">Which days?</p><div id="rDays" class="chips"></div></div>
+            <div id="rCountDay" hidden><label>How many days?<span class="hint">Up to 90 days. 90 is set for you, change it if you like.</span><input type="number" id="rCount" min="1" max="90" value="90" inputmode="numeric"></label></div>
+            <div id="rCountWeek" hidden><p class="lbl">How many weeks?<span class="hint">Choose 4, 8 or 12 weeks. 12 weeks is selected for you.</span></p><div id="rWeeks" class="chips"></div></div>
+            <p class="lbl">Times (UK time)</p>
+            <div id="rTimes" class="chips"></div>
+            <p class="err" id="rErr" role="alert"></p>
+            <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
+          </div>
+        </div>
       </div>
+      <div id="flowBar" class="bar" hidden><button id="fPrimary" class="big"></button></div>
       <div id="flowDone" hidden>
         <h2>Booking completed</h2>
         <div id="doneText" class="done"></div>
@@ -357,6 +385,9 @@
   function enter(r) {
     entered = true; isAdmin = r.admin; screen('app');
     $('bookAnother').hidden = isAdmin;
+    // Members see Home, Book sewa and the banner. Admins keep the full menu.
+    $('banner').hidden = isAdmin;
+    document.querySelector('#app > nav').hidden = !isAdmin;
     // Now and Next on duty are for the admin only.
     $('nowCard').hidden = $('nextCard').hidden = !isAdmin;
     loadBani();
@@ -443,8 +474,13 @@
     d.oncancel = e => { if (saving) e.preventDefault(); }; // Esc or back button
     d.showModal();
   }
-  // ---- Booking flow: one-off or repeat, then a clear summary ----
-  const flowShow = id => ['flowType', 'flowOne', 'flowRep', 'flowDone'].forEach(x => { $(x).hidden = x !== id; });
+  // ---- Booking pages: one-off (calendar, then slot) or repeat (daily or weekly) ----
+  const flowShow = part => {
+    $('flowType').hidden = part !== 'type';
+    $('flowBody').hidden = part !== 'body';
+    $('flowDone').hidden = part !== 'done';
+    $('flowBar').hidden = true;
+  };
   const groupLines = list => {
     const g = {};
     list.forEach(x => { (g[x.date] = g[x.date] || []).push(x.hour); });
@@ -452,8 +488,7 @@
   };
   function renderComing(list) {
     $('coming').textContent = '';
-    $('welcome').hidden = list.length > 0;
-    if (!list.length) return; // the welcome card says there is no upcoming booking
+    $('upNone').hidden = list.length > 0;
     list.forEach(d => {
       const li = item('coming', nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + slotTime(d.date, d.hour));
       open(li, 'Add to calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
@@ -484,24 +519,98 @@
     if (c === 0) return ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this date?', 'Yes, free it');
     if (c === 1) return ask('Free all coming dates of this repeat?', () => call({ a: 'unbook', all: true, series: d.series }, show), 'Unbook all coming dates?', 'Yes, unbook all');
   }
+
+  // Option buttons (Select / Selected). Multi-select or single-select.
+  function mkPicks(id, items, multi, initial) {
+    const box = $(id); box.textContent = '';
+    const chosen = new Set(initial || []);
+    const paint = () => [...box.children].forEach(b => {
+      const on = chosen.has(Number(b.dataset.v));
+      b.className = on ? 'chip sel' : 'chip';
+      b.setAttribute('aria-pressed', String(on));
+      b.innerHTML = '<b></b><small></small>';
+      b.firstChild.textContent = b.dataset.t;
+      b.lastChild.textContent = on ? 'Selected' : 'Select';
+    });
+    items.forEach(([v, t]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.v = v; b.dataset.t = t;
+      b.onclick = () => {
+        const n = Number(v);
+        if (chosen.has(n)) chosen.delete(n);
+        else { if (!multi) chosen.clear(); chosen.add(n); }
+        paint();
+        if (box.onpick) box.onpick();
+      };
+      box.append(b);
+    });
+    paint();
+    return () => [...chosen];
+  }
+
+  let flowMode = null, oPick = null, oDay = null, calSel = null, calMonth = '', calCounts = {};
+  let repType = 'day', repPreview = null, repQ = null, getDays = () => [], getWeeks = () => [12], getTimes = () => [];
   let routed = false; // set once per login, so Home is not forced again
-  function startFlow() { view('flow'); flowShow('flowType'); say(''); }
-  $('bookAnother').onclick = startFlow;
-  $('welcomeBook').onclick = startFlow;
-  $('ftOne').onclick = () => {
-    flowShow('flowOne');
-    $('oDate').min = today;
-    if (!$('oDate').value || $('oDate').value < today) $('oDate').value = today;
-    oneOffSlots();
-  };
-  $('ftRep').onclick = () => flowShow('flowRep');
-  $('ftBack').onclick = () => { view('home'); load(); };
-  $('oBack').onclick = $('rBack').onclick = () => flowShow('flowType');
-  $('oDate').onchange = oneOffSlots;
-  function oneOffSlots() {
-    const d = $('oDate').value;
-    $('oSlots').textContent = '';
-    if (d) call({ a: 'view', date: d }, r => renderOne(d, r));
+  // Calendar goes up to 12 months ahead. Worked out when drawn, because the server date arrives after load.
+  const maxMonthStr = () => { const x = new Date(Date.parse(today + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 12); return x.toISOString().slice(0, 7) + '-01'; };
+
+  function setBar(label, fn) {
+    $('fPrimary').textContent = label; $('fPrimary').onclick = fn || null;
+    $('flowBar').hidden = !label;
+  }
+  function refreshBar() {
+    if (flowMode === 'one') return oPick === null ? setBar('') : setBar('Book ' + slotTime(calSel, oPick), () => oneBook(calSel, oPick));
+    if (flowMode === 'rep') return repPreview && repPreview.free.length
+      ? setBar('Book ' + repPreview.free.length + (repPreview.free.length === 1 ? ' slot' : ' slots'), repBook)
+      : setBar('Check availability', repCheck);
+    setBar('');
+  }
+
+  function startFlow() { flowMode = null; view('flow'); flowShow('type'); say(''); }
+  // One-off: calendar first, then the day's slots.
+  function pickOne() {
+    flowMode = 'one'; view('flow'); flowShow('body'); say('');
+    $('chosenName').textContent = 'One-off sewa';
+    $('flowOne').hidden = false; $('flowRep').hidden = true;
+    oPick = null; oDay = null; calSel = null;
+    $('oSlots').textContent = ''; $('oDayTitle').textContent = 'Choose a date';
+    calMonth = today.slice(0, 7) + '-01';
+    calLoad();
+    refreshBar();
+  }
+  function calLoad() {
+    call({ a: 'view', date: calSel || today }, r => { calCounts = r.counts || {}; calRender(); });
+  }
+  function calRender() {
+    const [y, m] = calMonth.split('-').map(Number);
+    $('calTitle').textContent = nice(calMonth, { month: 'long', year: 'numeric' });
+    $('calPrev').disabled = calMonth <= today.slice(0, 7) + '-01';
+    $('calNext').disabled = calMonth >= maxMonthStr();
+    const g = $('calGrid'); g.textContent = '';
+    const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+    const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    for (let i = 0; i < lead; i++) g.append(document.createElement('span'));
+    for (let day = 1; day <= n; day++) {
+      const d = y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      const left = d < today ? 0 : free(d, calCounts);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'day' + (d === calSel ? ' sel' : '') + (d === today ? ' now' : '');
+      b.innerHTML = '<b></b><small></small>';
+      b.firstChild.textContent = String(day);
+      b.lastChild.textContent = d < today ? '' : (left > 0 ? left + ' free' : 'Full');
+      b.disabled = d < today || left <= 0;
+      b.onclick = () => calPick(d);
+      g.append(b);
+    }
+  }
+  $('calPrev').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() - 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
+  $('calNext').onclick = () => { const x = new Date(Date.parse(calMonth + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 1); calMonth = x.toISOString().slice(0, 10); calRender(); };
+  function calPick(d) {
+    calSel = d; oPick = null;
+    calRender();
+    $('oDayTitle').textContent = nice(d, { weekday: 'long', day: 'numeric', month: 'long' });
+    call({ a: 'view', date: d }, r => { calCounts = r.counts || {}; oDay = { d, r }; renderOne(d, r); calRender(); refreshBar(); });
   }
   function renderOne(d, r) {
     $('oSlots').textContent = '';
@@ -511,85 +620,110 @@
       const li = item('oSlots', slotTime(d, m));
       if (s && s.own) {
         const note = document.createElement('small'); note.textContent = 'Yours'; li.append(note);
-        button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d, hour: m }, () => oneOffSlots()), 'Unbook this slot?', 'Yes, free it'));
+        button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d, hour: m }, () => calPick(d)), 'Unbook this slot?', 'Yes, free it'));
       } else if (s) {
         const note = document.createElement('small'); note.textContent = 'Booked: ' + s.name; li.append(note);
       } else {
-        button(li, 'Take', () => oneBook(d, m));
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = oPick === m ? 'sel' : '';
+        b.textContent = oPick === m ? 'Selected' : 'Select';
+        b.onclick = () => { oPick = m; renderOne(d, r); refreshBar(); };
+        li.append(b);
       }
     }
   }
   async function oneBook(d, m) {
-    if (!await stillFree(d, m)) return oneOffSlots();
+    if (!await stillFree(d, m)) { calPick(d); return; }
     ask(nice(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + slotTime(d, m) + (away(d, m) ? ' (UK ' + fmt(m) + ')' : ''),
       () => call({ a: 'book', date: d, hour: m }, res => {
         if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; }
         showDone([{ date: d, hour: m }], []);
       }));
   }
-  function showDone(booked, skipped) {
-    let text = 'Booked (' + booked.length + '):\n' + groupLines(booked);
-    if (skipped.length) text += '\n\nAlready booked, skipped (' + skipped.length + '):\n' + groupLines(skipped);
-    $('doneText').textContent = text;
-    flowShow('flowDone');
-  }
-  $('doneCal').onclick = () => { monthStart = null; view('month'); load(); };
-  $('doneAgain').onclick = startFlow;
-  $('doneHome').onclick = () => { view('home'); load(); };
 
-  // Repeat
-  let repType = 'day';
-  const picked = id => [...$(id).querySelectorAll('input:checked')].map(c => Number(c.value));
+  // Repeat: daily or weekly, check availability, then book.
+  function pickRep() {
+    flowMode = 'rep'; view('flow'); flowShow('body'); say('');
+    $('chosenName').textContent = 'Repeat sewa';
+    $('flowOne').hidden = true; $('flowRep').hidden = false;
+    $('rForm').hidden = true; $('rDaily').classList.remove('on'); $('rWeekly').classList.remove('on');
+    refreshBar();
+  }
   function setRep(t) {
-    repType = t;
+    repType = t; repPreview = null;
+    $('rDaily').classList.toggle('on', t === 'day'); $('rWeekly').classList.toggle('on', t === 'week');
     $('rForm').hidden = false;
-    $('rErr').textContent = ''; $('rPreview').hidden = true; $('rBook').hidden = true;
     $('rDaysBox').hidden = t !== 'week';
-    $('rUnit').textContent = t === 'week' ? 'weeks' : 'days';
-    $('rCount').max = t === 'week' ? 13 : 90;
+    $('rCountDay').hidden = t !== 'day';
+    $('rCountWeek').hidden = t !== 'week';
+    $('rResult').hidden = true; $('rErr').textContent = '';
     $('rStart').min = today;
     if (!$('rStart').value || $('rStart').value < today) $('rStart').value = today;
-    if (!$('rTimes').children.length) buildChips();
-  }
-  function buildChips() {
-    const mk = (box, items) => items.forEach(([v, t]) => {
-      const l = document.createElement('label'); l.className = 'chip';
-      const c = document.createElement('input'); c.type = 'checkbox'; c.value = v;
-      l.append(c, t); box.append(l);
-    });
-    mk($('rDays'), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n, i) => [i, n]));
-    mk($('rTimes'), Array.from({ length: 48 }, (_, i) => [i * 30, fmt(i * 30)]));
+    $('rCount').value = '90';
+    const days = [[0, 'Mon'], [1, 'Tue'], [2, 'Wed'], [3, 'Thu'], [4, 'Fri'], [5, 'Sat'], [6, 'Sun']];
+    const times = Array.from({ length: 48 }, (_, i) => [i * 30, fmt(i * 30)]);
+    getDays = mkPicks('rDays', days, true, []);
+    getWeeks = mkPicks('rWeeks', [[4, '4 weeks'], [8, '8 weeks'], [12, '12 weeks']], false, [12]);
+    getTimes = mkPicks('rTimes', times, true, []);
+    [$('rDays'), $('rWeeks'), $('rTimes')].forEach(box => { box.onpick = repChanged; });
+    $('rStart').oninput = repChanged;
+    $('rCount').oninput = repChanged;
+    refreshBar();
   }
   $('rDaily').onclick = () => setRep('day');
   $('rWeekly').onclick = () => setRep('week');
-  const repQuery = confirm => ({ a: 'repeat', type: repType, start: $('rStart').value, count: Number($('rCount').value),
-    days: picked('rDays'), hours: picked('rTimes'), confirm });
-  $('rCheck').onclick = () => {
-    const q = repQuery(false), max = repType === 'week' ? 13 : 90, unit = repType === 'week' ? 'weeks' : 'days';
+  function repChanged() {
+    repPreview = null;
+    $('rResult').hidden = true; $('rErr').textContent = '';
+    refreshBar();
+  }
+  function repCheck() {
+    const max = repType === 'week' ? 13 : 90, unit = repType === 'week' ? 'weeks' : 'days';
+    const count = repType === 'week' ? getWeeks()[0] : Number($('rCount').value);
+    const q = { a: 'repeat', type: repType, start: $('rStart').value, count, days: getDays(), hours: getTimes(), confirm: false };
     $('rErr').textContent = '';
     if (!q.start || q.start < today) return ($('rErr').textContent = 'Choose a start date from today.');
-    if (!(q.count >= 1 && q.count <= max)) return ($('rErr').textContent = 'Choose 1 to ' + max + ' ' + unit + '.');
+    if (!(count >= 1 && count <= max)) return ($('rErr').textContent = 'Choose 1 to ' + max + ' ' + unit + '.');
     if (repType === 'week' && !q.days.length) return ($('rErr').textContent = 'Choose at least one day.');
     if (!q.hours.length) return ($('rErr').textContent = 'Choose at least one time.');
-    call(q, r => showPreview(r.preview, q));
-  };
-  function showPreview(pv, q) {
-    $('rBook').hidden = true;
+    call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); });
+  }
+  function showRepResult() {
+    const pv = repPreview;
+    $('rResult').hidden = false;
     if (!pv.free.length) {
-      $('rPreview').hidden = true;
+      $('rSummary').textContent = 'No free dates';
+      $('rList').textContent = pv.taken.length ? 'Already booked:\n' + groupLines(pv.taken) : '';
       $('rErr').textContent = 'These times are already booked. Please select a different slot.';
+      repPreview = null; refreshBar();
       return;
     }
-    $('rPreview').hidden = false;
-    $('rPreview').textContent = 'Will book (' + pv.free.length + '):\n' + groupLines(pv.free)
-      + (pv.taken.length ? '\n\nAlready booked, will be skipped (' + pv.taken.length + '):\n' + groupLines(pv.taken) : '');
-    $('rBook').textContent = 'Book ' + pv.free.length + (pv.free.length === 1 ? ' slot' : ' slots');
-    $('rBook').hidden = false;
-    $('rBook').onclick = () => ask('Book ' + pv.free.length + ' slots?', () => call({ ...q, confirm: true }, res => {
+    $('rSummary').textContent = 'Available: ' + pv.free.length + ' · already booked: ' + pv.taken.length + '. Tap to see dates';
+    $('rList').textContent = 'Will book:\n' + groupLines(pv.free) + (pv.taken.length ? '\n\nAlready booked, will be skipped:\n' + groupLines(pv.taken) : '');
+    refreshBar();
+  }
+  function repBook() {
+    const n = repPreview.free.length;
+    ask('Book ' + n + ' slots?', () => call({ ...repQ, confirm: true }, res => {
       if (res.whatsapp) { $('wa').href = res.whatsapp; $('wa').hidden = false; }
       showDone(res.booked, res.skipped);
     }), 'Confirm repeat sewa?', 'Yes, book');
   }
+
+  function showDone(booked, skipped) {
+    let text = 'Booked (' + booked.length + '):\n' + groupLines(booked);
+    if (skipped.length) text += '\n\nAlready booked, skipped (' + skipped.length + '):\n' + groupLines(skipped);
+    $('doneText').textContent = text;
+    flowShow('done');
+  }
+  $('ftOne').onclick = pickOne;
+  $('ftRep').onclick = pickRep;
+  $('chBack').onclick = startFlow;
+  $('doneCal').onclick = pickOne;
+  $('doneAgain').onclick = startFlow;
+  $('doneHome').onclick = () => { view('home'); load(); };
+  $('bookAnother').onclick = startFlow;
 
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
