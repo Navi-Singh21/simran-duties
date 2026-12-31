@@ -83,7 +83,9 @@
   #loader { text-align:center; font-weight:700; }
   .consent { display:block; margin:8px 0; font-size:.95rem; text-align:left; }
   .consent input { width:auto; min-height:auto; margin:0 6px 0 0; }
-  #delMe { margin-top:14px; background:#fff; color:#a31515; border:1px solid #d99; }
+  .tbRight { display:flex; gap:6px; align-items:center; }
+  .topbar button.icon { width:40px; padding:0; display:flex; align-items:center; justify-content:center; }
+  #pDelete { background:#fff; color:#a31515; border:1px solid #d99; }
   #google .gicon { vertical-align:middle; margin-right:10px; }
   .tone-one { background:#2c5aa0 !important; }
   .calMini { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e8eef8; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-weight:700; color:#0a2463; }
@@ -223,14 +225,13 @@
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
   </section>
   <section id="app" hidden>
-    <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><button id="out" class="top">Log out</button></div>
+    <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><span class="tbRight"><button id="profBtn" class="top icon" aria-label="My profile" title="My profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="out" class="top">Log out</button></span></div>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
       <div class="banner" id="banner"><span class="bt">ਜੀ ਆਇਆਂ ਨੂੰ</span></div>
       <button id="bookAnother" class="big">+ Book another sewa</button>
       <div class="card" id="upcoming"><small>Upcoming</small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul></div>
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
-      <button id="delMe" class="plain" hidden>Delete my data</button>
       <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
       <div class="card" id="nextCard"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
     </div>
@@ -303,10 +304,21 @@
   <p><b>Why we collect your details:</b> to organise Simran and worship duties (sewa): booking and managing time slots, and contacting you about your duties.</p>
   <p><b>What we collect:</b> your name, email address, phone number, the duties you book, and the date you agreed to this notice.</p>
   <p><b>Who can see them:</b> only the admin can see your email address and phone number. Other members see only names on the rota.</p>
-  <p><b>How long we keep them:</b> we keep your details until you ask us to delete them. Use <b>Delete my data</b> in the app at any time. Deleting removes your details, your bookings and your login.</p>
+  <p><b>How long we keep them:</b> we keep your details until you ask us to delete them. Use <b>My profile</b> (the profile icon in the top bar) and choose <b>Delete my account</b> at any time. Deleting removes your details, your bookings and your login.</p>
   <p><b>Activity log:</b> we keep a log of key actions (such as joining, booking, approvals and deletions) for 12 months, so we can answer questions about who did what. The log uses codes rather than names, emails or phone numbers, only the admin can see it, and entries are removed automatically after 12 months.</p>
   <p><b>Where they are stored:</b> in Google Sheets and Google Apps Script, and login is handled by Google Firebase. We do not store your password.</p>
   <button id="pnClose">Close</button>
+</dialog>
+<dialog id="profile" aria-labelledby="profTitle" style="width:min(420px,92vw)">
+  <h2 id="profTitle">My profile</h2>
+  <label>Name<input id="pName" autocomplete="name"></label>
+  <label>Phone</label>
+  <div class="phoneRow"><select id="pCc" aria-label="Country code"></select><input id="pPhone" type="tel" autocomplete="tel" aria-label="Phone number"></div>
+  <p class="err" id="pErr" role="alert"></p>
+  <p>Email: <b id="pEmail"></b><br><small>Your email cannot be changed here.</small></p>
+  <button id="pSave">Save changes</button>
+  <button id="pDelete">Delete my account</button>
+  <button id="pClose" class="plain">Close</button>
 </dialog>
 <dialog id="choice" aria-labelledby="chTitle">
   <h2 id="chTitle"></h2>
@@ -463,7 +475,7 @@
   function enter(r) {
     entered = true; isAdmin = r.admin; screen('app');
     $('bookAnother').hidden = isAdmin;
-    $('delMe').hidden = isAdmin;
+    $('profBtn').hidden = isAdmin;
     // Members see Home, Book sewa and the banner. Admins keep the full menu.
     $('banner').hidden = isAdmin;
     document.querySelector('#app > nav').hidden = !isAdmin;
@@ -861,7 +873,32 @@
   $('doneAgain').onclick = startFlow;
   $('doneHome').onclick = () => { view('home'); load(); };
   $('bookAnother').onclick = startFlow;
-  $('delMe').onclick = () => ask('Delete your details, your bookings and your login? This cannot be undone.', () => call({ a: 'deleteMe' }, () => {}), 'Delete my data?', 'Yes, delete my data');
+  // My profile: change name and phone; email is shown but cannot be changed here.
+  let myInfo = null;
+  $('pCc').innerHTML = $('cc').innerHTML;
+  $('profBtn').onclick = () => {
+    if (!myInfo) return;
+    const options = [...$('pCc').options].map(o => o.value).sort((a, b) => b.length - a.length);
+    const match = options.find(v => myInfo.phone.startsWith(v)) || '+44';
+    $('pCc').value = match;
+    $('pName').value = myInfo.name || '';
+    $('pPhone').value = myInfo.phone.slice(match.length);
+    $('pEmail').textContent = myInfo.email || '';
+    $('pErr').textContent = '';
+    $('profile').showModal();
+  };
+  $('pClose').onclick = () => $('profile').close();
+  $('pSave').onclick = () => {
+    const name = $('pName').value.trim().replace(/\s+/g, ' ');
+    const raw = $('pPhone').value.trim();
+    if (!name) return ($('pErr').textContent = 'Enter your name.');
+    const full = raw.startsWith('+') ? '+' + raw.replace(/\D/g, '') : $('pCc').value + raw.replace(/\D/g, '').replace(/^0+/, '');
+    const n = full.replace(/\D/g, '').length;
+    if (!raw || n < 10 || n > 15) return ($('pErr').textContent = 'Enter a valid phone number.');
+    $('profile').close();
+    call({ a: 'updateMe', name, phone: full }, r => { say('Your profile has been saved.'); show(r); });
+  };
+  $('pDelete').onclick = () => { $('profile').close(); ask('Delete your account? Your details, bookings and login will be removed. This cannot be undone.', () => call({ a: 'deleteMe' }, () => {}), 'Delete my account?', 'Yes, delete my account'); };
 
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
@@ -968,6 +1005,7 @@
     const h = ukSlotNow();
     // Slots start on the half hour. Old server code sends whole hours, which would show wrong times.
     if ((r.nowSlot && r.nowSlot.hour % 30) || (r.nextSlot && r.nextSlot.hour % 30)) say('The server needs updating. Deploy the new Apps Script version.');
+    if (r.me) myInfo = r.me;
     if (r.mine) renderComing(r.mine);
     // A member with no coming duties goes straight to the booking page after logging in.
     if (r.mine && !r.mine.length && !routed) { routed = true; startFlow(); }
