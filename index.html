@@ -81,23 +81,11 @@
   dialog::backdrop { background:#0a246399; }
   dialog button { width:100%; margin-top:8px; }
   #loader { text-align:center; font-weight:700; }
-  .consent { display:block; margin:8px 0; font-size:.95rem; text-align:left; }
-  .consent input { width:auto; min-height:auto; margin:0 6px 0 0; }
-  .tbRight { display:flex; gap:6px; align-items:center; }
-  .topbar button.icon { width:40px; padding:0; display:flex; align-items:center; justify-content:center; }
-  #pDelete { background:#fff; color:#a31515; border:1px solid #d99; }
   #google .gicon { vertical-align:middle; margin-right:10px; }
   .tone-one { background:#2c5aa0 !important; }
   .calMini { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e8eef8; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-weight:700; color:#0a2463; }
   .calMini button { width:auto; min-height:36px; margin:0; }
-  /* The main action stays fixed at the bottom of the screen while the slots are scrolled */
-  #oBookInline, #rAct { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); width:min(calc(100% - 24px), 520px); min-height:60px; margin:0; z-index:30; box-shadow:0 8px 20px #0a246366; }
-  main { padding-bottom:110px; }
-  /* Inside another page (such as Google Sites) the box can be taller than the screen, so show the button under the choices instead */
-  body.embedded #oBookInline, body.embedded #rAct { position:static; transform:none; left:auto; bottom:auto; width:100%; box-shadow:none; margin:10px 0; }
-  body.embedded main { padding-bottom:60px; }
-  #oBookEnd, #rActEnd { display:none; }
-  body.embedded #oBookEnd:not([hidden]), body.embedded #rActEnd:not([hidden]) { display:block; width:100%; margin:10px 0; min-height:60px; }
+  #oBookInline, #rAct { width:100%; min-height:60px; margin:10px 0; }
   .tone-rep { background:#b8860b !important; }
   #flowType h2 { color:#0a2463; display:inline-block; border-bottom:3px solid #e8c25a; padding-bottom:4px; margin-bottom:12px; }
   #flow[data-mode="one"] .chosen { background:#e8eef8; border:1px solid #2c5aa0; }
@@ -163,7 +151,7 @@
   /* Keep date and number inputs inside their box on iPhone and Android */
   #flow input { max-width:100%; min-width:0; }
   #flow input[type="date"] { -webkit-appearance:none; appearance:none; width:100%; text-align:center; font:inherit; line-height:1.2; }
-  #rForm, #flowRep, #flowBody { max-width:100%; min-width:0; overflow-x:clip; }
+  #rForm, #flowRep, #flowBody { max-width:100%; min-width:0; overflow-x:hidden; }
   #flow label { min-width:0; }
   .field { position:relative; display:block; width:100%; margin-bottom:10px; }
   .field input { display:block; width:100%; margin:0; box-sizing:border-box; padding-right:44px; }
@@ -178,11 +166,20 @@
   .loading :is(#homeView, #mineBox, #slots, #week, #month, #members) { opacity:.25; pointer-events:none; }
   .spin { display:block; width:40px; height:40px; margin:8px auto; border:5px solid #c9ddf7; border-top-color:#0d3f9c; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  .bookBtn { display:flex; align-items:center; justify-content:center; gap:10px; min-height:60px; margin:10px 0; border-radius:18px; background:linear-gradient(135deg,#0a2463 0%,#1d4ed8 100%); box-shadow:0 8px 18px #0a246355, inset 0 1px 0 #ffffff33; letter-spacing:.2px; }
-  .bookBtn svg { flex:0 0 auto; }
-  .bookBtn:active { transform:translateY(1px); }
-  #upcoming > small { display:inline-flex; align-items:center; gap:10px; background:linear-gradient(135deg,#f6d365,#e8c25a); color:#0a2463; padding:5px 16px; border-radius:999px; font-weight:700; font-size:.95rem; letter-spacing:.3px; box-shadow:0 3px 8px #0a246340; }
-  #upcoming > small::before, #upcoming > small::after { width:28px; height:1px; background:#0a2463aa; }
+  /* Book button: icon above the words */
+  #bookAnother { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:12px; }
+  /* Upcoming: date | calendar (centred under the heading) | Unbook */
+  #upcoming { text-align:center; }
+  #coming li { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; text-align:left; }
+  #coming li > :nth-last-child(2) { grid-column:2; justify-self:center; }
+  #coming li > button:last-child { grid-column:3; justify-self:end; }
+  @media (max-width:480px) {
+    #coming li { grid-template-columns:auto auto; justify-content:center; }
+    #coming li > :nth-last-child(2) { white-space:nowrap; }
+    #coming li > :first-child { grid-column:1 / -1; text-align:center; }
+    #coming li > :nth-last-child(2) { grid-column:1; justify-self:end; }
+    #coming li > button:last-child { grid-column:2; justify-self:start; }
+  }
 </style>
 </head>
 <body>
@@ -196,7 +193,6 @@
     <nav><button id="tabIn" class="on">Log in</button><button id="tabUp">Sign up</button></nav>
     <div class="field"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email"><button type="button" id="clearEmail" class="clr" aria-label="Clear email" hidden>×</button></div>
     <p class="err" id="emailErr" role="alert"></p>
-    <label class="consent"><input type="checkbox" id="consentSign"> I agree to the <a href="#" id="pnOpen">Privacy notice</a></label>
     <div class="pw"><input id="password" type="password" placeholder="Password (at least 8 characters)" aria-label="Password" autocomplete="current-password">
     <button type="button" id="showPw" class="plain">Show</button></div>
     <p><label><input type="checkbox" id="remember" style="width:auto" checked> Keep me logged in</label></p>
@@ -220,21 +216,19 @@
       <input id="name" placeholder="Your name" aria-label="Your name" autocomplete="name">
       <div class="phoneRow"><select id="cc" aria-label="Country code"><option value="+44" selected>UK +44</option><option value="+91">India +91</option><option value="+92">Pakistan +92</option><option value="+1">USA/Canada +1</option><option value="+61">Australia +61</option><option value="+353">Ireland +353</option><option value="+49">Germany +49</option><option value="+971">UAE +971</option><option value="+65">Singapore +65</option><option value="+60">Malaysia +60</option><option value="+27">South Africa +27</option></select><input id="phone" aria-label="Phone number" type="tel" placeholder="Phone, e.g. 07700 900123" autocomplete="tel"></div>
       <p class="err" id="phoneErr" role="alert"></p>
-      <label class="consent"><input type="checkbox" id="consentJoin"> I agree to the <a href="#" id="pnOpen2">Privacy notice</a></label>
       <button id="join">Ask to join</button>
     </div>
     <button id="check" hidden>Check again</button>
     <button id="resend" class="plain" hidden>Send the link again</button>
-    <button id="delLogin" class="plain" hidden>Delete my login</button>
     <button id="leaveBtn" class="plain">Log out</button>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
   </section>
   <section id="app" hidden>
-    <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><span class="tbRight"><button id="profBtn" class="top icon" aria-label="My profile" title="My profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="out" class="top">Log out</button></span></div>
+    <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><button id="out" class="top">Log out</button></div>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
     <div id="homeView">
       <div class="banner" id="banner"><span class="bt">ਜੀ ਆਇਆਂ ਨੂੰ</span></div>
-      <button id="bookAnother" class="big bookBtn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 13v6M9 16h6" stroke="#f6d365" stroke-width="2.2" stroke-linecap="round"/></svg><span>Book Another Sewa</span></button>
+      <button id="bookAnother" class="big"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M21 7v14H7M10 6.5v7M6.5 10h7"/></svg><span>Book Another Sewa</span></button>
       <div class="card" id="upcoming"><small>Upcoming</small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul></div>
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
       <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
@@ -260,7 +254,6 @@
           <p class="hint">Times are shown in your local time.</p>
           <button id="oBookInline" class="big tone-one" hidden></button>
           <ul id="oSlots" class="list"></ul>
-          <button id="oBookEnd" class="big tone-one" hidden></button>
         </div>
         <div id="flowRep" hidden>
           <div class="row2"><button id="rDaily" class="pick">Daily</button><button id="rWeekly" class="pick">Weekly</button></div>
@@ -298,33 +291,10 @@
       <ul id="slots"></ul>
     </div>
     <div id="rangeBox" hidden><h2 id="rangeTitle"></h2><div id="monthRow" class="row" hidden><button id="mPrev" aria-label="Previous month">‹</button><select id="monthPick" aria-label="Choose month"></select><button id="mNext" aria-label="Next month">›</button></div><ul id="week"></ul><div id="month"></div></div>
-            <button id="rActEnd" class="big tone-rep" hidden></button>
     <div id="memberBox" hidden><h2>Members</h2><ul id="members"></ul></div>
   </section>
-<footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
+<footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh<br><small id="ver" style="font:12px sans-serif;opacity:.8">Version: fold-test-3</small></footer>
 </main>
-<dialog id="privacy" aria-labelledby="pnTitle" style="width:min(460px,92vw);text-align:left;max-height:85vh;overflow:auto">
-  <h2 id="pnTitle">Privacy Notice</h2>
-  <p><b>Who we are:</b> Simran Duties is run by Gurdwara Khalsa Mero Roop Hai Khas, South Shields. For questions, contact the admin on WhatsApp.</p>
-  <p><b>Why we collect your details:</b> to organise Simran and worship duties (sewa): booking and managing time slots, and contacting you about your duties.</p>
-  <p><b>What we collect:</b> your name, email address, phone number, the duties you book, and the date you agreed to this notice.</p>
-  <p><b>Who can see them:</b> only the admin can see your email address and phone number. Other members see only names on the rota.</p>
-  <p><b>How long we keep them:</b> we keep your details until you ask us to delete them. Use <b>My profile</b> (the profile icon in the top bar) and choose <b>Delete my account</b> at any time. Deleting removes your details, your bookings and your login.</p>
-  <p><b>Activity log:</b> we keep a log of key actions (such as joining, booking, approvals and deletions) for 12 months, so we can answer questions about who did what. The log uses codes rather than names, emails or phone numbers, only the admin can see it, and entries are removed automatically after 12 months.</p>
-  <p><b>Where they are stored:</b> in Google Sheets and Google Apps Script, and login is handled by Google Firebase. We do not store your password.</p>
-  <button id="pnClose">Close</button>
-</dialog>
-<dialog id="profile" aria-labelledby="profTitle" style="width:min(420px,92vw)">
-  <h2 id="profTitle">My profile</h2>
-  <label>Name<input id="pName" autocomplete="name"></label>
-  <label>Phone</label>
-  <div class="phoneRow"><select id="pCc" aria-label="Country code"></select><input id="pPhone" type="tel" autocomplete="tel" aria-label="Phone number"></div>
-  <p class="err" id="pErr" role="alert"></p>
-  <p>Email: <b id="pEmail"></b><br><small>Your email cannot be changed here.</small></p>
-  <button id="pSave">Save changes</button>
-  <button id="pDelete">Delete my account</button>
-  <button id="pClose" class="plain">Close</button>
-</dialog>
 <dialog id="choice" aria-labelledby="chTitle">
   <h2 id="chTitle"></h2>
   <p id="chText"></p>
@@ -351,7 +321,7 @@
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
   import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-    sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, deleteUser,
+    sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence,
     browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 
   // ===== CHANGE THESE: paste your own values =====
@@ -369,7 +339,6 @@
 
   const auth = getAuth(initializeApp(firebaseConfig));
   const $ = id => document.getElementById(id);
-  if (window.self !== window.top) document.body.classList.add('embedded');
   let isAdmin = false, entered = false;
   // Slots are 30 minutes. A slot is its start in minutes after midnight, UK time (09:30 = 570).
   const fmt = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
@@ -436,12 +405,7 @@
       const r = await send(q);
       if (auth.currentUser !== user || old()) return; // logged out, or out of date
       say('');
-      if (r.status === 'deleted') {
-      const u = auth.currentUser;
-      say('Your data has been deleted.');
-      return deleteUser(u).catch(() => {}).then(() => signOut(auth));
-    }
-    if (r.status !== 'ok') return gate(r.status);
+      if (r.status !== 'ok') return gate(r.status);
       if (!entered) enter(r);
       done(r);
     } catch (e) {
@@ -458,11 +422,9 @@
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
   function leave() { routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
-  let gateKind = '';
   function gate(kind) {
-    entered = false; gateKind = kind;
+    entered = false;
     screen('gate');
-    $('delLogin').hidden = kind === 'wait';
     $('gateTitle').textContent = { verify: 'Check your email', new: 'Join the duty list', pending: 'Waiting for approval', wait: 'One moment please' }[kind];
     $('gateText').textContent = {
       verify: 'Tap the link we sent to ' + auth.currentUser.email + ', then press Check again. Look in your junk folder too.',
@@ -480,7 +442,6 @@
   function enter(r) {
     entered = true; isAdmin = r.admin; screen('app');
     $('bookAnother').hidden = isAdmin;
-    $('profBtn').hidden = isAdmin;
     // Members see Home, Book sewa and the banner. Admins keep the full menu.
     $('banner').hidden = isAdmin;
     document.querySelector('#app > nav').hidden = !isAdmin;
@@ -659,10 +620,7 @@
     $('fPrimary').textContent = label; $('fPrimary').onclick = fn || null;
     $('flowBar').hidden = !label;
   }
-  function showAct(id, label, fn) {
-    const twin = { oBookInline: 'oBookEnd', rAct: 'rActEnd' }[id];
-    [id, twin].filter(Boolean).forEach(x => { const b = $(x); b.hidden = !label; b.textContent = label; b.onclick = fn || null; });
-  }
+  function showAct(id, label, fn) { const b = $(id); b.hidden = !label; b.textContent = label; b.onclick = fn || null; }
   // The main action appears right under the choice, so the user never has to scroll to find it.
   function refreshBar() {
     setBar('');
@@ -728,6 +686,7 @@
     $('calMini').style.display = on ? 'flex' : 'none';
   }
   function calPick(d) {
+    say('Opening ' + d + '…');
     try {
       calSel = d; oPicks = new Set();
       calFold(true);
@@ -878,32 +837,6 @@
   $('doneAgain').onclick = startFlow;
   $('doneHome').onclick = () => { view('home'); load(); };
   $('bookAnother').onclick = startFlow;
-  // My profile: change name and phone; email is shown but cannot be changed here.
-  let myInfo = null;
-  $('pCc').innerHTML = $('cc').innerHTML;
-  $('profBtn').onclick = () => {
-    if (!myInfo) return;
-    const options = [...$('pCc').options].map(o => o.value).sort((a, b) => b.length - a.length);
-    const match = options.find(v => myInfo.phone.startsWith(v)) || '+44';
-    $('pCc').value = match;
-    $('pName').value = myInfo.name || '';
-    $('pPhone').value = myInfo.phone.slice(match.length);
-    $('pEmail').textContent = myInfo.email || '';
-    $('pErr').textContent = '';
-    $('profile').showModal();
-  };
-  $('pClose').onclick = () => $('profile').close();
-  $('pSave').onclick = () => {
-    const name = $('pName').value.trim().replace(/\s+/g, ' ');
-    const raw = $('pPhone').value.trim();
-    if (!name) return ($('pErr').textContent = 'Enter your name.');
-    const full = raw.startsWith('+') ? '+' + raw.replace(/\D/g, '') : $('pCc').value + raw.replace(/\D/g, '').replace(/^0+/, '');
-    const n = full.replace(/\D/g, '').length;
-    if (!raw || n < 10 || n > 15) return ($('pErr').textContent = 'Enter a valid phone number.');
-    $('profile').close();
-    call({ a: 'updateMe', name, phone: full }, r => { say('Your profile has been saved.'); show(r); });
-  };
-  $('pDelete').onclick = () => { $('profile').close(); ask('Delete your account? Your details, bookings and login will be removed. This cannot be undone.', () => call({ a: 'deleteMe' }, () => {}), 'Delete my account?', 'Yes, delete my account'); };
 
   function button(li, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; li.append(b); }
   function link(li, phone, text) {
@@ -1010,7 +943,6 @@
     const h = ukSlotNow();
     // Slots start on the half hour. Old server code sends whole hours, which would show wrong times.
     if ((r.nowSlot && r.nowSlot.hour % 30) || (r.nextSlot && r.nextSlot.hour % 30)) say('The server needs updating. Deploy the new Apps Script version.');
-    if (r.me) myInfo = r.me;
     if (r.mine) renderComing(r.mine);
     // A member with no coming duties goes straight to the booking page after logging in.
     if (r.mine && !r.mine.length && !routed) { routed = true; startFlow(); }
@@ -1107,9 +1039,6 @@
     $('tabIn').className = up ? '' : 'on';
     say('');
   }
-  $('pnOpen').onclick = e => { e.preventDefault(); $('privacy').showModal(); };
-  $('pnOpen2').onclick = e => { e.preventDefault(); $('privacy').showModal(); };
-  $('pnClose').onclick = () => $('privacy').close();
   $('tabIn').onclick = () => tab(false);
   $('tabUp').onclick = () => tab(true);
   const email = () => $('email').value.trim();
@@ -1119,7 +1048,6 @@
   $('login').onclick = () => { if (badEmail(email(), 'emailErr')) return; say('Please wait…'); signInWithEmailAndPassword(auth, email(), $('password').value).catch(oops); };
   $('signup').onclick = () => {
     if (badEmail(email(), 'emailErr')) return;
-    if (!$('consentSign').checked) return say('Please tick to agree to the privacy notice.');
     if ($('password').value.length < 8) return say('Use at least 8 characters for your password.');
     say('Please wait…');
     createUserWithEmailAndPassword(auth, email(), $('password').value).then(verifyMail).catch(oops);
@@ -1168,8 +1096,7 @@
     const full = raw.startsWith('+') ? '+' + raw.replace(/\D/g, '') : $('cc').value + raw.replace(/\D/g, '').replace(/^0+/, '');
     const n = full.replace(/\D/g, '').length;
     if (!raw || n < 10 || n > 15) return ($('phoneErr').textContent = 'Enter a valid phone number.');
-    if (!$('consentJoin').checked) return ($('phoneErr').textContent = 'Please tick to agree to the privacy notice.');
-    call({ a: 'join', name: $('name').value, phone: full, consent: true }, show);
+    call({ a: 'join', name: $('name').value, phone: full }, show);
   };
   $('check').onclick = async () => {
     try {
@@ -1187,14 +1114,6 @@
     pullFrom = null;
   });
   $('out').onclick = $('leaveBtn').onclick = () => { say(''); signOut(auth); };
-  // Before approval, a member's details are on the list, so delete those too. Otherwise only the login exists.
-  $('delLogin').onclick = () => ask('Delete your login? This cannot be undone.', async () => {
-    const u = auth.currentUser;
-    if (!u) return;
-    if (gateKind === 'pending') return call({ a: 'deleteMe' }, () => {});
-    try { await deleteUser(u); say('Your login has been deleted.'); }
-    catch (e) { say('Please log in again, then press Delete my login.'); await signOut(auth); }
-  }, 'Delete my login?', 'Yes, delete it');
   onAuthStateChanged(auth, user => {
     if (!user) return leave();
     say('');
