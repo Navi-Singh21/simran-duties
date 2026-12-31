@@ -218,6 +218,7 @@
     </div>
     <button id="check" hidden>Check again</button>
     <button id="resend" class="plain" hidden>Send the link again</button>
+    <button id="delLogin" class="plain" hidden>Delete my login</button>
     <button id="leaveBtn" class="plain">Log out</button>
     <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
   </section>
@@ -303,6 +304,7 @@
   <p><b>What we collect:</b> your name, email address, phone number, the duties you book, and the date you agreed to this notice.</p>
   <p><b>Who can see them:</b> only the admin can see your email address and phone number. Other members see only names on the rota.</p>
   <p><b>How long we keep them:</b> we keep your details until you ask us to delete them. Use <b>Delete my data</b> in the app at any time. Deleting removes your details, your bookings and your login.</p>
+  <p><b>Activity log:</b> we keep a log of key actions (such as joining, booking, approvals and deletions) for 12 months, so we can answer questions about who did what. The log uses codes rather than names, emails or phone numbers, only the admin can see it, and entries are removed automatically after 12 months.</p>
   <p><b>Where they are stored:</b> in Google Sheets and Google Apps Script, and login is handled by Google Firebase. We do not store your password.</p>
   <button id="pnClose">Close</button>
 </dialog>
@@ -439,9 +441,11 @@
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
   function leave() { routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
+  let gateKind = '';
   function gate(kind) {
-    entered = false;
+    entered = false; gateKind = kind;
     screen('gate');
+    $('delLogin').hidden = kind === 'wait';
     $('gateTitle').textContent = { verify: 'Check your email', new: 'Join the duty list', pending: 'Waiting for approval', wait: 'One moment please' }[kind];
     $('gateText').textContent = {
       verify: 'Tap the link we sent to ' + auth.currentUser.email + ', then press Check again. Look in your junk folder too.',
@@ -1140,6 +1144,14 @@
     pullFrom = null;
   });
   $('out').onclick = $('leaveBtn').onclick = () => { say(''); signOut(auth); };
+  // Before approval, a member's details are on the list, so delete those too. Otherwise only the login exists.
+  $('delLogin').onclick = () => ask('Delete your login? This cannot be undone.', async () => {
+    const u = auth.currentUser;
+    if (!u) return;
+    if (gateKind === 'pending') return call({ a: 'deleteMe' }, () => {});
+    try { await deleteUser(u); say('Your login has been deleted.'); }
+    catch (e) { say('Please log in again, then press Delete my login.'); await signOut(auth); }
+  }, 'Delete my login?', 'Yes, delete it');
   onAuthStateChanged(auth, user => {
     if (!user) return leave();
     say('');
