@@ -88,6 +88,11 @@
   /* The main action stays fixed at the bottom of the screen while the slots are scrolled */
   #oBookInline, #rAct { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); width:min(calc(100% - 24px), 520px); min-height:60px; margin:0; z-index:30; box-shadow:0 8px 20px #0a246366; }
   main { padding-bottom:110px; }
+  /* Inside another page (such as Google Sites) the box can be taller than the screen, so show the button under the choices instead */
+  body.embedded #oBookInline, body.embedded #rAct { position:static; transform:none; left:auto; bottom:auto; width:100%; box-shadow:none; margin:10px 0; }
+  body.embedded main { padding-bottom:60px; }
+  #oBookEnd, #rActEnd { display:none; }
+  body.embedded #oBookEnd:not([hidden]), body.embedded #rActEnd:not([hidden]) { display:block; width:100%; margin:10px 0; min-height:60px; }
   .tone-rep { background:#b8860b !important; }
   #flowType h2 { color:#0a2463; display:inline-block; border-bottom:3px solid #e8c25a; padding-bottom:4px; margin-bottom:12px; }
   #flow[data-mode="one"] .chosen { background:#e8eef8; border:1px solid #2c5aa0; }
@@ -242,6 +247,7 @@
           <p class="hint">Times are shown in your local time.</p>
           <button id="oBookInline" class="big tone-one" hidden></button>
           <ul id="oSlots" class="list"></ul>
+          <button id="oBookEnd" class="big tone-one" hidden></button>
         </div>
         <div id="flowRep" hidden>
           <div class="row2"><button id="rDaily" class="pick">Daily</button><button id="rWeekly" class="pick">Weekly</button></div>
@@ -279,6 +285,7 @@
       <ul id="slots"></ul>
     </div>
     <div id="rangeBox" hidden><h2 id="rangeTitle"></h2><div id="monthRow" class="row" hidden><button id="mPrev" aria-label="Previous month">‹</button><select id="monthPick" aria-label="Choose month"></select><button id="mNext" aria-label="Next month">›</button></div><ul id="week"></ul><div id="month"></div></div>
+            <button id="rActEnd" class="big tone-rep" hidden></button>
     <div id="memberBox" hidden><h2>Members</h2><ul id="members"></ul></div>
   </section>
 <footer>Waheguru Ji Ka Khalsa<br>Waheguru Ji Ki Fateh</footer>
@@ -327,6 +334,7 @@
 
   const auth = getAuth(initializeApp(firebaseConfig));
   const $ = id => document.getElementById(id);
+  if (window.self !== window.top) document.body.classList.add('embedded');
   let isAdmin = false, entered = false;
   // Slots are 30 minutes. A slot is its start in minutes after midnight, UK time (09:30 = 570).
   const fmt = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
@@ -608,7 +616,10 @@
     $('fPrimary').textContent = label; $('fPrimary').onclick = fn || null;
     $('flowBar').hidden = !label;
   }
-  function showAct(id, label, fn) { const b = $(id); b.hidden = !label; b.textContent = label; b.onclick = fn || null; }
+  function showAct(id, label, fn) {
+    const twin = { oBookInline: 'oBookEnd', rAct: 'rActEnd' }[id];
+    [id, twin].filter(Boolean).forEach(x => { const b = $(x); b.hidden = !label; b.textContent = label; b.onclick = fn || null; });
+  }
   // The main action appears right under the choice, so the user never has to scroll to find it.
   function refreshBar() {
     setBar('');
