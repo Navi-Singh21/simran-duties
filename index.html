@@ -192,6 +192,13 @@
   #coming li > span, #coming li > a, #coming li > button { display:flex; align-items:center; }
   #coming .addcal, #coming li > button { height:40px; min-height:40px; box-sizing:border-box; margin:0; padding:0 14px; line-height:1; }
   .addcal svg { display:block; flex:0 0 auto; }
+  /* Top bar fits the screen: labels stay on one line and everything scales with the phone width */
+  .topbar { flex-wrap:nowrap; gap:6px; }
+  .topbar .brand { flex:1 1 auto; min-width:0; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(.85rem,3.8vw,1.05rem); }
+  .topbar button.top { flex:0 0 auto; white-space:nowrap; font-size:clamp(.8rem,3.6vw,1rem); padding:0 clamp(8px,3vw,16px); min-height:40px; }
+  .topbar button.icon { width:clamp(36px,10vw,40px); }
+  .tbRight { flex:0 0 auto; gap:6px; }
+  @media (max-width:340px) { .topbar .brand { display:none; } }
 </style>
 </head>
 <body>
