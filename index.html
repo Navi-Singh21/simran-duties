@@ -85,7 +85,9 @@
   .tone-one { background:#2c5aa0 !important; }
   .calMini { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e8eef8; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-weight:700; color:#0a2463; }
   .calMini button { width:auto; min-height:36px; margin:0; }
-  #oBookInline, #rAct { width:100%; min-height:60px; margin:10px 0; position:sticky; bottom:8px; z-index:4; box-shadow:0 6px 14px #0a246340; }
+  /* The main action stays fixed at the bottom of the screen while the slots are scrolled */
+  #oBookInline, #rAct { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); width:min(calc(100% - 24px), 520px); min-height:60px; margin:0; z-index:30; box-shadow:0 8px 20px #0a246366; }
+  main { padding-bottom:110px; }
   .tone-rep { background:#b8860b !important; }
   #flowType h2 { color:#0a2463; display:inline-block; border-bottom:3px solid #e8c25a; padding-bottom:4px; margin-bottom:12px; }
   #flow[data-mode="one"] .chosen { background:#e8eef8; border:1px solid #2c5aa0; }
