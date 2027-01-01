@@ -1283,5 +1283,40 @@
   $('myBtn').onclick = () => { view('mine'); load(); };
   $('memBtn').onclick = () => { view('members'); load(); };
 </script>
+<button type="button" id="updateBar" hidden style="position:fixed;z-index:1000;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top));max-width:520px;margin:auto;min-height:48px;background:#ffd21f;color:#0a2463;border:2px solid #0a2463;border-radius:12px;font-weight:700;box-shadow:0 4px 16px #0006">New version available. Tap to update</button>
+<script>
+// Update check: asks the server whether this page has been changed since it was loaded.
+(function () {
+  var mine = Date.parse(document.lastModified), last = 0, latest = 0;
+  var bar = document.getElementById('updateBar');
+  function reload() {
+    try { sessionStorage.setItem('updatedTo', String(latest)); } catch (e) {}
+    location.replace(location.pathname + '?v=' + latest); // a new address skips the old cached copy
+  }
+  // Only reload by itself when nothing would be lost.
+  function safe() {
+    var home = document.getElementById('homeView'), auth = document.getElementById('auth');
+    var typed = Array.prototype.some.call(document.querySelectorAll('input[type=email], input[type=password], input[type=tel]'),
+      function (i) { return i.value && i.offsetParent; });
+    return !typed && !document.querySelector('dialog[open]') && !!((home && home.offsetParent) || (auth && auth.offsetParent));
+  }
+  function check(mayReload) {
+    if (document.visibilityState !== 'visible' || Date.now() - last < 30000) return;
+    last = Date.now();
+    fetch(location.pathname + '?check=' + last, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      var t = Date.parse(r.headers.get('last-modified'));
+      if (!r.ok || !(t > mine + 2000)) return;
+      latest = t;
+      var tried = false;
+      try { tried = sessionStorage.getItem('updatedTo') === String(t); } catch (e) {}
+      if (mayReload && !tried && safe()) reload(); else bar.hidden = false;
+    }).catch(function () {}); // offline: try again later
+  }
+  bar.onclick = reload;
+  document.addEventListener('visibilitychange', function () { check(true); });
+  window.addEventListener('pageshow', function () { check(true); });
+  setInterval(function () { check(false); }, 5 * 60000);
+})();
+</script>
 </body>
 </html>
