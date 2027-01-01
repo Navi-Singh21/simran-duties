@@ -214,6 +214,9 @@
   #upcoming #coming li a.addcal svg { width:26px; height:26px; }
   #upcoming #coming li a.addcal span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   #upcoming #coming li > button:last-child { flex:0 0 auto; min-height:44px; margin:0; }
+  /* the date is plain text, so push the icon and Unbook to the right instead */
+  #upcoming #coming li { justify-content:flex-start; text-align:left; }
+  #upcoming #coming li a.addcal { margin-left:auto; }
 </style>
 </head>
 <body>
