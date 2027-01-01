@@ -200,6 +200,9 @@
   .topbar button.icon svg { width:24px; height:24px; }
   .tbRight { flex:0 0 auto; gap:6px; }
   @media (max-width:340px) { .topbar .brand { display:none; } }
+  .pill { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px; border-radius:999px; background:#e8eef8; color:#0a2463; border:1px solid #9cc4f0; font-weight:700; font-size:.9rem; }
+  .pill svg { display:block; flex:0 0 auto; }
+  .names { flex-basis:100%; font-size:.9rem; color:#0a2463; background:#f4f8ff; border-radius:10px; padding:8px 10px; text-align:left; }
 </style>
 </head>
 <body>
@@ -349,7 +352,7 @@
 <dialog id="editDlg" aria-labelledby="editTitle">
   <h2 id="editTitle">Edit slot</h2>
   <p id="editWhen"></p>
-  <label>Name (leave empty to free the slot)<input id="eName" autocomplete="off"></label>
+  <label>Name of person to add<input id="eName" autocomplete="off"></label>
   <label>Phone (optional)<input id="ePhone" type="tel" autocomplete="off"></label>
   <p class="err" id="eErr" role="alert"></p>
   <button id="eSave">Save</button>
@@ -545,10 +548,10 @@
     try {
       await call({ a: 'view', date }, r => {
         cache[date] = r; show(r);
-        free = !r.slots.some(s => s.hour === hour);
+        free = !r.slots.some(s => s.hour === hour && s.own);
       }); // spinner shows and the list is locked while checking
     } finally { checking = false; }
-    if (!free) say('Sorry, that slot has just been taken by someone else.');
+    if (!free) say('You have already booked this slot.');
     return free;
   }
   function item(list, text) { const li = document.createElement('li'); li.append(text); $(list).append(li); return li; }
@@ -754,17 +757,29 @@
       call({ a: 'view', date: d }, r => { calCounts = r.counts || {}; oDay = { d, r }; renderOne(d, r); calRender(); refreshBar(); });
     } catch (e) { say('Could not open that date: ' + e.message); }
   }
+  // A small count pill; tapping it shows the names under the slot. Members see names only.
+  const PEOPLE = "<svg viewBox=\'0 0 24 24\' width=\'18\' height=\'18\' aria-hidden=\'true\' focusable=\'false\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\' stroke-linecap=\'round\'><circle cx=\'8\' cy=\'8\' r=\'3\'/><circle cx=\'16\' cy=\'8\' r=\'3\'/><path d=\'M2.5 20c.6-3.4 2.8-5 5.5-5s4.9 1.6 5.5 5M12.5 20c.5-2.8 2.4-4.2 4.5-4.2s4 1.4 4.5 4.2\'/></svg>";
   function renderOne(d, r) {
     $('oSlots').textContent = '';
     for (let m = 0; m < 1440; m += 30) {
       if (d < today || (d === today && m < ukSlotNow())) continue;
-      const s = r.slots.find(x => x.hour === m);
+      const list = r.slots.filter(x => x.hour === m);
+      const own = list.find(x => x.own);
       const li = item('oSlots', slotTime(d, m));
-      if (s && s.own) {
+      let names = null;
+      if (list.length) {
+        const pill = document.createElement('button');
+        pill.type = 'button'; pill.className = 'pill';
+        pill.innerHTML = PEOPLE + '<span>' + list.length + ' booked</span>';
+        names = document.createElement('div');
+        names.className = 'names'; names.hidden = true;
+        names.textContent = list.map(x => x.name).join(', ');
+        pill.onclick = () => { names.hidden = !names.hidden; };
+        li.append(pill);
+      }
+      if (own) {
         const note = document.createElement('small'); note.textContent = 'Yours'; li.append(note);
         button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d, hour: m }, () => calPick(d)), 'Unbook this slot?', 'Yes, free it'));
-      } else if (s) {
-        const note = document.createElement('small'); note.textContent = 'Booked: ' + s.name; li.append(note);
       } else {
         const b = document.createElement('button');
         b.type = 'button';
@@ -774,9 +789,9 @@
         b.onclick = () => { if (on) oPicks.delete(m); else oPicks.add(m); renderOne(d, r); refreshBar(); };
         li.append(b);
       }
+      if (names) li.append(names);
     }
   }
-  // Books every selected slot of the day, one by one. Any slot that fails is listed at the end.
   function oneBook() {
     const d = calSel, list = [...oPicks].sort((x, y) => x - y);
     if (!list.length) return;
@@ -1050,22 +1065,40 @@
     });
     if (r.mine && !r.mine.length) item('mine', 'No upcoming duties.');
     for (let h = 0; h < 1440; h += 30) {
-            if (!isAdmin && (r.date < r.today || (r.date === r.today && h < ukSlotNow()))) continue;
-      const s = r.slots.find(x => x.hour === h);
-      const li = item('slots', slotTime(r.date, h));
-      li.className = s ? 'booked' : 'free';
-      const who = document.createElement('span');
-      who.textContent = s ? 'Booked: ' + s.name : 'Available';
-      if (away(r.date, h)) { const uk = document.createElement('small'); uk.textContent = 'UK ' + fmt(h); li.append(uk); }
-      li.append(who);
+      if (!isAdmin && (r.date < r.today || (r.date === r.today && h < ukSlotNow()))) continue;
+      const list = r.slots.filter(x => x.hour === h);
       if (isAdmin) {
-        if (s && s.phone) link(li, s.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h) + ' UK time');
-        button(li, 'Edit', () => edit(h, s || {}));
-      } else if (s && s.own && r.date >= r.today) {
-        button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: r.date, hour: h }, show), 'Unbook this slot?', 'Yes, free it'));
-      } else if (!s && r.date >= r.today) {
-        button(li, 'Take sewa slot', () => takeSlot(r.date, h));
+        // Admin: one row per person, with their own remove button, and an add button for the slot.
+        if (!list.length) {
+          const li = item('slots', slotTime(r.date, h)); li.className = 'free';
+          button(li, 'Add person', () => edit(h, {}));
+        }
+        list.forEach(x => {
+          const li = item('slots', slotTime(r.date, h) + ' · ' + x.name); li.className = 'booked';
+          if (x.phone) link(li, x.phone, 'Waheguru Ji. Your Simran duty is confirmed: ' + r.date + ', ' + label(h) + ' UK time');
+          button(li, 'Remove', () => ask('Remove this booking?', () => call({ a: 'adminFree', date: r.date, hour: h, phone: x.phone }, show), 'Remove booking?', 'Yes, remove'));
+        });
+        if (list.length) { const li = item('slots', ''); button(li, 'Add person', () => edit(h, {})); }
+        continue;
       }
+      // Members: a count pill (tap for names), then Unbook for their own booking or Take for any other slot.
+      const own = list.find(x => x.own);
+      const li = item('slots', slotTime(r.date, h));
+      li.className = list.length ? 'booked' : 'free';
+      if (away(r.date, h)) { const uk = document.createElement('small'); uk.textContent = 'UK ' + fmt(h); li.append(uk); }
+      let names = null;
+      if (list.length) {
+        const pill = document.createElement('button');
+        pill.type = 'button'; pill.className = 'pill';
+        pill.innerHTML = PEOPLE + '<span>' + list.length + ' booked</span>';
+        names = document.createElement('div'); names.className = 'names'; names.hidden = true;
+        names.textContent = list.map(x => x.name).join(', ');
+        pill.onclick = () => { names.hidden = !names.hidden; };
+        li.append(pill);
+      }
+      if (own) button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: r.date, hour: h }, show), 'Unbook this slot?', 'Yes, free it'));
+      else if (r.date >= r.today) button(li, 'Take sewa slot', () => takeSlot(r.date, h));
+      if (names) li.append(names);
     }
     const waiting = (r.members || []).filter(m => m.status !== 'Approved').length;
     $('memBtn').textContent = waiting ? 'Members (' + waiting + ' waiting)' : 'Members';
@@ -1101,7 +1134,7 @@
   }
   // The slot for the current hour, shown even when nobody has booked it yet.
   function nowCard(n) {
-    $('nowBook').hidden = !n || !!n.name || isAdmin;
+    $('nowBook').hidden = !n || isAdmin;
     $('nowBook').onclick = () => n && takeSlot(n.date, n.hour);
     if (!n) { $('nowName').textContent = 'No one booked'; $('nowTime').textContent = ''; return; }
     const local = localDate(ukStart(n.date, n.hour));
@@ -1110,7 +1143,7 @@
   }
   // Next time slot after now, shown even when nobody has booked it yet.
   function nextCard(n) {
-    $('nextBook').hidden = !n || !!n.name || isAdmin;
+    $('nextBook').hidden = !n || isAdmin;
     $('nextBook').onclick = () => n && takeSlot(n.date, n.hour);
     if (!n) { $('nextName').textContent = 'No upcoming slot'; $('nextTime').textContent = ''; return; }
     const local = localDate(ukStart(n.date, n.hour));
