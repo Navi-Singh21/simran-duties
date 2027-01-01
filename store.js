@@ -1,6 +1,6 @@
 // Takes the place of Apps Script: same requests and replies, with the data in Firestore.
 export function createStore(fs, db, auth) {
-  const { doc, collection, getDoc, getDocs, query, where, documentId, onSnapshot, writeBatch,
+  const { doc, collection, getDoc, getDocs, query, where, documentId, writeBatch,
     FieldPath, deleteField, serverTimestamp, Timestamp } = fs;
 
   const uk = (opts, d = new Date()) => d.toLocaleString('en-CA', Object.assign({ timeZone: 'Europe/London' }, opts));
@@ -21,7 +21,7 @@ export function createStore(fs, db, auth) {
     for (let i = 0; i < ops.length; i += 400) {
       const b = writeBatch(db);
       ops.slice(i, i + 400).forEach(op => op(b));
-      await b.commit();
+      try { await b.commit(); } finally { cache = {}; }
     }
   }
   const dayRef = d => doc(db, 'days', d);
@@ -41,19 +41,24 @@ export function createStore(fs, db, auth) {
     });
   };
 
-  // Live copy of the coming days, so screens open at once and only changes are downloaded
-  let live = null;
-  function stop() { if (live) live.off(); live = null; }
-  function watch() {
-    if (live) return live.ready;
-    const days = new Map(), from = plus(today(), -1), mine = live = {};
-    mine.ready = new Promise((ok, no) => {
-      mine.off = onSnapshot(query(collection(db, 'days'), where(documentId(), '>=', from)), { includeMetadataChanges: true }, s => {
-        days.clear(); s.docs.forEach(d => days.set(d.id, d.data().p || {}));
-        if (!s.metadata.fromCache) ok({ days, from });
-      }, e => { if (live === mine) live = null; no(e); });
-    });
-    return mine.ready;
+  // Plain one-off requests (no live connection). A copy is reused for 20 seconds, and cleared after any change.
+  let cache = {}, isAdminCache = {};
+  function stop() { cache = {}; isAdminCache = {}; }
+  const limit = p => new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error('The connection is slow. Please try again.')), 15000);
+    p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); });
+  });
+  function fetchOnce(key, get) {
+    const hit = cache[key];
+    if (hit && Date.now() - hit.at < 20000) return hit.p;
+    const entry = cache[key] = { at: Date.now(), p: limit(get()) };
+    entry.p.catch(() => { if (cache[key] === entry) delete cache[key]; });
+    return entry.p;
+  }
+  async function watch() {
+    const from = plus(today(), -1);
+    const s = await fetchOnce('days', () => getDocs(query(collection(db, 'days'), where(documentId(), '>=', from))));
+    return { from, days: new Map(s.docs.map(d => [d.id, d.data().p || {}])) };
   }
   const rowsOf = (date, p) => Object.entries(p).flatMap(([key, v]) =>
     Object.entries(v.h || {}).map(([h, series]) => ({ date, hour: Number(h), key, name: v.n, series })));
@@ -77,12 +82,13 @@ export function createStore(fs, db, auth) {
   const waLink = (n, text) => n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(text) : '';
 
   // A failed log entry must never undo or hide a booking that worked
-  async function audit(action, who, whom, detail) {
+  function audit(action, who, whom, detail) {
+    const note = e => console.warn('Audit entry not saved', e);
     try {
       const b = writeBatch(db);
       b.set(doc(collection(db, 'audit')), { at: serverTimestamp(), action, who: who || '', whom: whom || '', detail: detail || '' });
-      await b.commit();
-    } catch (e) { console.warn('Audit entry not saved', e); }
+      b.commit().catch(note);
+    } catch (e) { note(e); }
   }
   let cleaned = false;
   async function cleanAudit() {
@@ -97,9 +103,10 @@ export function createStore(fs, db, auth) {
     if (!user) fail('Please log in again.');
     if (q.a !== 'view' && typeof navigator !== 'undefined' && navigator.onLine === false) fail('You are offline. Please check your connection.');
     const email = String(user.email || '').toLowerCase();
-    const admin = (await getDoc(doc(db, 'admins', email))).exists();
+    if (!(email in isAdminCache)) isAdminCache[email] = (await limit(getDoc(doc(db, 'admins', email)))).exists();
+    const admin = isAdminCache[email];
     const userRef = doc(db, 'users', user.uid);
-    const readMe = async () => { const s = await getDoc(userRef); return s.exists() ? s.data() : null; };
+    const readMe = async () => { const s = await fetchOnce('me:' + user.uid, () => getDoc(userRef)); return s.exists() ? s.data() : null; };
     let me = admin ? null : await readMe();
     const who = () => admin ? email : me.code;
 
@@ -154,11 +161,13 @@ export function createStore(fs, db, auth) {
     const slot = () => { if (!Number.isInteger(q.hour) || q.hour < 0 || q.hour > 1410 || q.hour % 30) fail('Choose a time slot.'); };
 
     let members = [], extra = {};
+    // Fetch everything the screen needs at the same time, not one after another
     if (admin) {
-      members = (await getDocs(collection(db, 'users'))).docs.map(d => Object.assign({ uid: d.id }, d.data()));
-      (await getDocs(collection(db, 'private'))).docs.forEach(d => { extra[d.id] = d.data().phone; });
+      const [u, p] = await Promise.all([fetchOnce('users', () => getDocs(collection(db, 'users'))), fetchOnce('private', () => getDocs(collection(db, 'private'))), watch(), whatsappNumber()]);
+      members = u.docs.map(d => Object.assign({ uid: d.id }, d.data()));
+      p.docs.forEach(d => { extra[d.id] = d.data().phone; });
       cleanAudit().catch(() => {});
-    }
+    } else await Promise.all([watch(), whatsappNumber()]);
     const phoneOf = key => (members.find(m => m.uid === key) || {}).phone || extra[key] || '';
     // Someone the admin adds: link to a member by phone, otherwise recognise by phone or name
     function adminPerson(name, ph) {

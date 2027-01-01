@@ -392,8 +392,8 @@
   import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword,
     sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, deleteUser,
     browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-  import * as fs from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-  import { createStore } from './store.js?v=1';
+  import * as fs from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
+  import { createStore } from './store.js?v=2';
 
   // ===== CHANGE THESE: paste your own values =====
   const firebaseConfig = {
