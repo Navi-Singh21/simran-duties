@@ -266,6 +266,8 @@
   .weekRow { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .weekRow .lbl { margin:0; }
   #rWeeks { width:auto; min-width:130px; min-height:48px; border-radius:10px; border:2px solid #9cc3f5; padding:0 10px; font:inherit; font-weight:700; }
+  #adminBtn { width:100%; min-height:52px; margin:0 0 10px; background:#fff; color:#0a2463; border:2px solid #0a2463; border-radius:14px; font-weight:700; }
+  #adminBtn[hidden], #adminHead[hidden], #upcoming[hidden], #baniCard[hidden], #bookAnother[hidden], #banner[hidden], #nowCard[hidden], #nextCard[hidden], #pDelete[hidden] { display:none !important; }
 </style>
 </head>
 <body>
@@ -321,10 +323,12 @@
     
     <div id="homeView">
       <div class="banner" id="banner"><span class="bt">ਜੀ ਆਇਆਂ ਨੂੰ</span></div>
+      <button type="button" id="adminBtn" class="big" hidden>Admin</button>
+      <div id="adminHead" hidden><button type="button" id="adminBack" class="plain">← Back to my screen</button><h2>Admin</h2></div>
       <button id="bookAnother" class="big bookBtn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><defs><mask id="bookMask"><rect width="24" height="24" fill="#fff"/><rect x="3" y="3" width="13" height="13" rx="2.5" fill="#000"/></mask></defs><rect x="8" y="8" width="13" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6" mask="url(#bookMask)"/><rect x="3" y="3" width="13" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M9.5 6.5v6M6.5 9.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Book Another Simran Slot</span></button>
-      <button id="adminRep" class="big" hidden>+ Add repeat duty</button>
+      <button id="adminRep" class="big" hidden>+ Add repeat duty manually</button>
       <div class="card" id="upcoming"><small><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><mask id="calMask"><rect width="24" height="24" fill="#fff"/><circle cx="17.5" cy="16.5" r="5.6" fill="#000"/></mask></defs><g mask="url(#calMask)"><rect x="2.5" y="4" width="19" height="17.5" rx="2.5"/><path d="M2.5 9.5h19M8 2.5v3M16 2.5v3"/><g fill="currentColor" stroke="none"><rect x="5.5" y="12" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="12" width="2.6" height="2.6" rx=".6"/><rect x="13.9" y="12" width="2.6" height="2.6" rx=".6"/><rect x="5.5" y="16.2" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="16.2" width="2.6" height="2.6" rx=".6"/></g></g><circle cx="17.5" cy="16.5" r="4.3"/><path d="M15.6 16.6l1.3 1.3 2.6-2.6"/></svg><span>Upcoming</span></small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul></div>
-      <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
+      <div class="card bani" id="baniCard"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
       <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
       <div class="card" id="nextCard"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
     </div>
@@ -456,7 +460,7 @@
     sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, deleteUser,
     browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
   import * as fs from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
-  import { createStore } from './store.js?v=4';
+  import { createStore } from './store.js?v=5';
 
   // ===== CHANGE THESE: paste your own values =====
   const firebaseConfig = {
@@ -484,7 +488,7 @@
   };
   const $ = id => document.getElementById(id);
   if (window.self !== window.top) document.body.classList.add('embedded');
-  let isAdmin = false, entered = false;
+  let isAdmin = false, entered = false, adminMode = false, canAdmin = false;
   // Slots are 30 minutes. A slot is its start in minutes after midnight, UK time (09:30 = 570).
   const fmt = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
   const label = m => fmt(m) + ' – ' + fmt((m + 30) % 1440);
@@ -525,7 +529,7 @@
   };
   const oops = e => say(e.code in problems ? problems[e.code] : e.message);
 
-  const send = q => store.run(q);
+  const send = q => store.run(Object.assign({ admin: adminMode }, q));
   let busy = false, latest = 0;
   // Shows a clear message while the app waits for the server.
   const loadingLabel = q => ({ view: 'Loading…', repeat: 'Checking your dates…', move: 'Changing the time…', book: 'Saving your booking…', unbook: 'Freeing the slot…', set: 'Saving…', approve: 'Saving…', remove: 'Removing…', join: 'Sending your request…' })[q.a] || 'Please wait…';
@@ -566,7 +570,7 @@
   }
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
-  function leave() { store.stop(); routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
+  function leave() { adminMode = false; store.stop(); routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
   let gateKind = '';
   function gate(kind) {
     entered = false; gateKind = kind;
@@ -587,7 +591,11 @@
     if (kind === 'new' && !$('name').value) $('name').value = auth.currentUser.displayName || '';
   }
   function enter(r) {
-    entered = true; isAdmin = r.admin; screen('app');
+    entered = true; isAdmin = r.admin; canAdmin = !!r.canAdmin; screen('app');
+    $('adminBtn').hidden = isAdmin || !canAdmin;
+    $('adminHead').hidden = !isAdmin;
+    $('upcoming').hidden = $('baniCard').hidden = isAdmin;
+    $('pDelete').hidden = canAdmin; // an admin must not delete the admin login by mistake
     $('bookAnother').hidden = isAdmin;
     $('adminRep').hidden = !isAdmin;
     $('profBtn').hidden = isAdmin;
@@ -596,7 +604,7 @@
     document.querySelector('#app > nav').hidden = !isAdmin;
     // Now and Next on duty are for the admin only.
     $('nowCard').hidden = $('nextCard').hidden = !isAdmin;
-    loadBani();
+    if (!isAdmin) loadBani();
     $('myBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; $('pdfBtn').hidden = !isAdmin; view('home');
   }
   // Shows the last data for this date at once, then refreshes it from the server.
@@ -1230,8 +1238,10 @@
     const h = ukSlotNow();
     // Slots start on the half hour. Old server code sends whole hours, which would show wrong times.
     if (r.me) myInfo = r.me;
+    if (canAdmin) $('adminBtn').textContent = r.waiting ? 'Admin (' + r.waiting + ' waiting)' : 'Admin';
     if (r.mine) renderComing(r.mine);
     // A member with no coming duties goes straight to the booking page after logging in.
+    if (canAdmin) routed = true;
     if (r.mine && !r.mine.length && !routed) { routed = true; startFlow(); }
     nowCard(r.nowSlot);
     nextCard(r.nextSlot);
@@ -1453,7 +1463,15 @@
     if (url) document.querySelectorAll('.contact').forEach(a => { a.href = url; a.hidden = false; });
   }).catch(() => {});
   $('date').onchange = () => { $('wa').hidden = true; $('dayTitle').textContent = 'Timetable'; load(); };
-  $('home').onclick = () => { view('home'); load(); };
+  // Switches between the admin's own screen and the Admin screen
+  function switchMode(on) {
+    adminMode = on; entered = false; routed = true;
+    for (const k in cache) delete cache[k];
+    $('date').value = todayUK(); view('home'); load();
+  }
+  $('adminBtn').onclick = () => switchMode(true);
+  $('adminBack').onclick = () => switchMode(false);
+  $('home').onclick = () => { if (adminMode) return switchMode(false); view('home'); load(); };
   $('today').onclick = () => day(0);
   $('tomorrow').onclick = () => day(1);
   $('cal').onclick = () => { monthStart = null; view('month'); load(); };
@@ -1583,7 +1601,7 @@
     const dates = Array.from({ length: days }, (_, i) => dayAfter(start, i));
     $('pdfMake').disabled = true; $('pdfNote').textContent = 'Creating…';
     try {
-      const rows = await store.run({ a: 'rota', from: dates[0], to: dates[dates.length - 1] });
+      const rows = await store.run({ a: 'rota', admin: true, from: dates[0], to: dates[dates.length - 1] });
       if (pdfKind !== kind || $('pdfPick').value !== start) return;
       pdfFile = new File([onePagePdf(rotaSheet(kind, dates, rows))], 'Simran-' + kind + '-' + start + '.pdf', { type: 'application/pdf' });
       $('pdfMake').hidden = true; $('pdfSave').hidden = false; $('pdfNote').textContent = 'Your PDF is ready.';

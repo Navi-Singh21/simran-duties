@@ -104,7 +104,8 @@ export function createStore(fs, db, auth) {
     if (q.a !== 'view' && typeof navigator !== 'undefined' && navigator.onLine === false) fail('You are offline. Please check your connection.');
     const email = String(user.email || '').toLowerCase();
     if (!(email in isAdminCache)) isAdminCache[email] = (await limit(getDoc(doc(db, 'admins', email)))).exists();
-    const admin = isAdminCache[email];
+    // An admin has their own member screen; admin powers apply only on the Admin screen
+    const isAdm = isAdminCache[email], admin = isAdm && q.admin === true;
     const userRef = doc(db, 'users', user.uid);
     const readMe = async () => { const s = await fetchOnce('me:' + user.uid, () => getDoc(userRef)); return s.exists() ? s.data() : null; };
     let me = admin ? null : await readMe();
@@ -158,6 +159,11 @@ export function createStore(fs, db, auth) {
       }
       me = Object.assign({}, me, { name, phone: ph });
       await audit('updated profile', me.code, me.code, '');
+    }
+    // Admins do not have to wait for approval of their own profile
+    if (!admin && isAdm && me && me.status !== 'Approved') {
+      await commit([b => b.update(userRef, { status: 'Approved' })]);
+      me = Object.assign({}, me, { status: 'Approved' });
     }
     if (!admin && !me) return { status: 'new' };
     if (!admin && me.status !== 'Approved') return { status: 'pending' };
@@ -310,7 +316,11 @@ export function createStore(fs, db, auth) {
       out.me = { name: me.name, phone: me.phone, email };
       out.mine = sorted.filter(r => r.key === user.uid && !past(r.date, r.hour)).map(r => ({ date: r.date, hour: r.hour, series: r.series }));
     }
-    out.status = 'ok'; out.admin = admin;
+    out.status = 'ok'; out.admin = admin; out.canAdmin = isAdm;
+    if (isAdm && !admin) {
+      const u = await fetchOnce('users', () => getDocs(collection(db, 'users')));
+      out.waiting = u.docs.filter(d => d.data().status !== 'Approved').length;
+    }
     if (admin) out.members = members.map(u => ({ uid: u.uid, email: u.email, name: u.name, phone: u.phone, status: u.status }));
     return out;
   }
