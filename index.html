@@ -224,6 +224,11 @@
   .help h3 { margin:10px 0 0; }
   #msg.bad { background:#b3261e; font-weight:700; }
   #chBtns select { width:100%; min-height:48px; margin-bottom:8px; border-radius:10px; border:2px solid #9cc3f5; padding:0 10px; font:inherit; text-align:center; }
+  #rPeek { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(80px + env(safe-area-inset-bottom)); width:min(calc(100% - 24px), 520px); min-height:56px; margin:0; z-index:30; white-space:pre-line; background:#fff; color:#0a2463; border:2px solid #b8860b; border-radius:12px; font-weight:700; box-shadow:0 4px 14px #0a246355; }
+  #rPeek[hidden] { display:none; }
+  body.peek main { padding-bottom:180px; }
+  body.peek #msg { bottom:calc(148px + env(safe-area-inset-bottom)); }
+  #rResult details { scroll-margin-top:90px; }
 </style>
 </head>
 <body>
@@ -320,6 +325,7 @@
             <p class="lbl">Times (your local time)</p>
             <div id="rTimes" class="chips"></div>
             <p class="err" id="rTimesErr" role="alert"></p>
+            <button type="button" id="rPeek" hidden></button>
             <button id="rAct" class="big tone-rep" hidden></button>
             <div id="rResult" hidden><details><summary id="rSummary"></summary><div id="rList" class="done"></div></details></div>
           </div>
@@ -628,6 +634,7 @@
   }
   // ---- Booking pages: one-off (calendar, then slot) or repeat (daily or weekly) ----
   const flowShow = part => {
+    if (part !== 'body') document.body.classList.remove('peek');
     $('flowType').hidden = part !== 'type';
     $('flowBody').hidden = part !== 'body';
     $('flowDone').hidden = part !== 'done';
@@ -728,7 +735,7 @@
   }
 
   let flowMode = null, oPicks = new Set(), oDay = null, calSel = null, calMonth = '', calCounts = {};
-  let repType = 'day', repPreview = null, repQ = null, getDays = () => [], getWeeks = () => [12], getTimes = () => [];
+  let lastPreview = null, repType = 'day', repPreview = null, repQ = null, getDays = () => [], getWeeks = () => [12], getTimes = () => [];
   let routed = false; // set once per login, so Home is not forced again
   // Calendar goes up to 12 months ahead. Worked out when drawn, because the server date arrives after load.
   const todayUK = () => today || new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
@@ -747,7 +754,20 @@
     [id, twin].filter(Boolean).forEach(x => { const b = $(x); b.hidden = !label; b.textContent = label; b.onclick = fn || null; });
   }
   // The main action appears right under the choice, so the user never has to scroll to find it.
+  function peekBar() {
+    const pv = repPreview || lastPreview;
+    const on = flowMode === 'rep' && !!pv && !$('rResult').hidden && !$('rAct').hidden;
+    $('rPeek').hidden = !on;
+    document.body.classList.toggle('peek', on);
+    if (on) $('rPeek').textContent = 'Available: ' + pv.free.length + ' · Already booked: ' + pv.taken.length + '\nTap to see the dates ↓';
+  }
+  $('rPeek').onclick = () => {
+    const box = $('rResult').querySelector('details');
+    box.open = true;
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   function refreshBar() {
+    setTimeout(peekBar); // after the button and results below have been updated
     setBar('');
     if (flowMode === 'one') {
       showAct('oBookInline', oPicks.size === 0 ? '' : 'Book ' + oPicks.size + (oPicks.size === 1 ? ' slot' : ' slots'), oneBook);
@@ -877,6 +897,10 @@
 
   // Repeat: daily or weekly, check availability, then book.
   function pickRep() {
+    // Start afresh each time: no times, date or results left over from before
+    repType = 'day'; repPreview = lastPreview = repQ = null;
+    getTimes = () => []; $('rStart').value = '';
+    clearErrs(); $('rResult').hidden = true; $('rResult').querySelector('details').open = false;
     flowMode = 'rep'; $('flow').dataset.mode = 'rep'; view('flow'); flowShow('body'); say('');
     $('chosenName').textContent = 'Repeat sewa';
     $('whoBox').hidden = !isAdmin; $('whoErr').textContent = '';
@@ -949,6 +973,7 @@
   }
   function showRepResult() {
     const pv = repPreview;
+    lastPreview = pv;
     $('rResult').hidden = false;
     if (!pv.free.length) {
       $('rSummary').textContent = 'No free dates';
@@ -1091,6 +1116,7 @@
     }
   }
   function view(v) {
+    if (v !== 'flow') document.body.classList.remove('peek');
     $('homeView').hidden = v !== 'home';
     $('flow').hidden = v !== 'flow';
     $('dayBox').hidden = v !== 'day';
