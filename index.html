@@ -217,6 +217,11 @@
   /* the date is plain text, so push the icon and Unbook to the right instead */
   #upcoming #coming li { justify-content:flex-start; text-align:left; }
   #upcoming #coming li a.addcal { margin-left:auto; }
+  .pRow { display:grid; grid-template-columns:56px minmax(0,1fr); align-items:center; gap:8px; margin-bottom:10px; text-align:left; font-weight:700; }
+  .pRow input { margin:0; min-width:0; }
+  #profile .phoneRow select { width:104px; }
+  .help { border-top:1px solid #dbe7fb; margin-top:12px; }
+  .help h3 { margin:10px 0 0; }
 </style>
 </head>
 <body>
@@ -265,7 +270,7 @@
   </section>
   <section id="app" hidden>
     <div class="topbar"><button id="home" class="top">Home</button><span class="brand">Simran Duties</span><span class="tbRight"><button id="profBtn" class="top icon" aria-label="My profile" title="My profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="out" class="top">Log out</button></span></div>
-    <p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p>
+    
     <div id="homeView">
       <div class="banner" id="banner"><span class="bt">ਜੀ ਆਇਆਂ ਨੂੰ</span></div>
       <button id="bookAnother" class="big bookBtn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><defs><mask id="bookMask"><rect width="24" height="24" fill="#fff"/><rect x="3" y="3" width="13" height="13" rx="2.5" fill="#000"/></mask></defs><rect x="8" y="8" width="13" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6" mask="url(#bookMask)"/><rect x="3" y="3" width="13" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M9.5 6.5v6M6.5 9.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Book Another Simran Slot</span></button>
@@ -355,13 +360,13 @@
 </dialog>
 <dialog id="profile" aria-labelledby="profTitle" style="width:min(420px,92vw)">
   <h2 id="profTitle">My profile</h2>
-  <label>Name<input id="pName" autocomplete="name"></label>
-  <label>Phone</label>
-  <div class="phoneRow"><select id="pCc" aria-label="Country code"></select><input id="pPhone" type="tel" autocomplete="tel" aria-label="Phone number"></div>
+  <div class="pRow"><label for="pName">Name</label><input id="pName" autocomplete="name"></div>
+  <div class="pRow"><label for="pPhone">Phone</label><div class="phoneRow"><select id="pCc" aria-label="Country code"></select><input id="pPhone" type="tel" autocomplete="tel" aria-label="Phone number"></div></div>
   <p class="err" id="pErr" role="alert"></p>
   <p>Email: <b id="pEmail"></b><br><small>Your email cannot be changed here.</small></p>
   <button id="pSave">Save changes</button>
   <button id="pDelete">Delete my account</button>
+  <div class="help"><h3>Help</h3><p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p></div>
   <button id="pClose" class="plain">Close</button>
 </dialog>
 <dialog id="choice" aria-labelledby="chTitle">
