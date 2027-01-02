@@ -349,8 +349,8 @@
   <p><b>What we collect:</b> your name, email address, phone number, the duties you book, and the date you agreed to this notice.</p>
   <p><b>Who can see them:</b> only the admin can see your email address and phone number. Other members see only names on the rota.</p>
   <p><b>How long we keep them:</b> we keep your details until you ask us to delete them. Use <b>My profile</b> (the profile icon in the top bar) and choose <b>Delete my account</b> at any time. Deleting removes your details, your bookings and your login.</p>
-  <p><b>Activity log:</b> we keep a log of key actions (such as joining, booking, approvals and deletions) for 12 months, so we can answer questions about who did what. The log uses codes rather than names, emails or phone numbers, only the admin can see it, and entries are removed automatically after 12 months.</p>
-  <p><b>Where they are stored:</b> in Google Sheets and Google Apps Script, and login is handled by Google Firebase. We do not store your password.</p>
+  <p><b>Activity log:</b> we keep a log of key actions (such as joining, booking, approvals and deletions) for 12 months, so we can answer questions about who did what. The log uses codes rather than names, emails or phone numbers, only the admin can see it, and entries older than 12 months are removed when the admin next uses the app.</p>
+  <p><b>Where they are stored:</b> in Google Firebase, which also handles login. We do not store your password.</p>
   <button id="pnClose">Close</button>
 </dialog>
 <dialog id="profile" aria-labelledby="profTitle" style="width:min(420px,92vw)">
@@ -392,6 +392,8 @@
   import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword,
     sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, deleteUser,
     browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+  import * as fs from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
+  import { createStore } from './store.js?v=2';
 
   // ===== CHANGE THESE: paste your own values =====
   const firebaseConfig = {
@@ -403,10 +405,20 @@
   appId: "1:911908205392:web:217d7b63e31d7d0fa83255",
   measurementId: "G-6EKM1JWGR4"
   };
-  const API_URL = 'https://script.google.com/macros/s/AKfycbyvcG32VqHR3GXVK4S03GlaDQT8fvpBcq7qqJDOErb1CBH0UtQpoNTKaUisL8lTLxSgLw/exec'; // ends in /exec
   // ===============================================
 
-  const auth = getAuth(initializeApp(firebaseConfig));
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const store = createStore(fs, fs.getFirestore(app), auth);
+  // Calendar file, made on the phone itself
+  const calendarFile = (d, h) => {
+    const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '') + 'Z';
+    const start = ukStart(d, h);
+    return URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Simran Duties//EN', 'BEGIN:VEVENT',
+      'UID:' + d + '-' + h + '@simran-duties', 'DTSTAMP:' + stamp(Date.now()), 'DTSTART:' + stamp(start), 'DTEND:' + stamp(start + 1800000),
+      'SUMMARY:Simran duty', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Simran duty', 'TRIGGER:-PT1H', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }));
+  };
   const $ = id => document.getElementById(id);
   if (window.self !== window.top) document.body.classList.add('embedded');
   let isAdmin = false, entered = false;
@@ -449,12 +461,7 @@
   };
   const oops = e => say(e.code in problems ? problems[e.code] : e.message);
 
-  async function send(q) {
-    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(q) });
-    const reply = await res.json();
-    if (!reply.ok) throw new Error(reply.error);
-    return reply.data;
-  }
+  const send = q => store.run(q);
   let busy = false, latest = 0;
   // Shows a clear message while the app waits for the server.
   const loadingLabel = q => ({ view: 'Loading…', repeat: 'Checking availability…', book: 'Saving your booking…', unbook: 'Freeing the slot…', set: 'Saving…', approve: 'Saving…', remove: 'Removing…', join: 'Sending your request…' })[q.a] || 'Please wait…';
@@ -471,7 +478,6 @@
     loading(!quiet, loadingLabel(q));
     try {
       const user = auth.currentUser;
-      q.token = await user.getIdToken();
       const r = await send(q);
       if (auth.currentUser !== user || old()) return; // logged out, or out of date
       say('');
@@ -496,7 +502,7 @@
   }
   let waitTimer;
   function screen(id) { clearTimeout(waitTimer); document.body.classList.toggle('in', id === 'app'); ['auth', 'forgotSec', 'gate', 'app'].forEach(x => $(x).hidden = x !== id); }
-  function leave() { routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
+  function leave() { store.stop(); routed = false; for (const k in cache) delete cache[k]; entered = false; $('wa').hidden = true; $('email').value = $('password').value = $('name').value = $('phone').value = ''; $('emailErr').textContent = ''; $('clearEmail').hidden = true; $('phoneErr').textContent = ''; screen('auth'); }
   let gateKind = '';
   function gate(kind) {
     entered = false; gateKind = kind;
@@ -631,7 +637,7 @@
       const li = item('coming', nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + slotTime(d.date, d.hour));
       const cal = document.createElement('a');
       cal.className = 'addcal';
-      cal.target = '_blank'; cal.rel = 'noopener'; cal.href = API_URL + '?date=' + d.date + '&hour=' + d.hour;
+      cal.target = '_blank'; cal.rel = 'noopener'; cal.href = calendarFile(d.date, d.hour); cal.download = 'simran.ics';
       cal.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><mask id="calMask"><rect width="24" height="24" fill="#fff"/><circle cx="17.5" cy="16.5" r="5.6" fill="#000"/></mask></defs><g mask="url(#calMask)"><rect x="2.5" y="4" width="19" height="17.5" rx="2.5"/><path d="M2.5 9.5h19M8 2.5v3M16 2.5v3"/><g fill="currentColor" stroke="none"><rect x="5.5" y="12" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="12" width="2.6" height="2.6" rx=".6"/><rect x="13.9" y="12" width="2.6" height="2.6" rx=".6"/><rect x="5.5" y="16.2" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="16.2" width="2.6" height="2.6" rx=".6"/></g></g><circle cx="17.5" cy="16.5" r="4.3"/><path d="M15.6 16.6l1.3 1.3 2.6-2.6"/></svg>';
       cal.setAttribute('aria-label', 'Add to calendar'); cal.title = 'Add to calendar';
       li.append(cal);
@@ -1074,7 +1080,6 @@
     if (mode === 'day') $('dayTitle').textContent = nice(r.date, { weekday: 'long', day: 'numeric', month: 'long' });
     const h = ukSlotNow();
     // Slots start on the half hour. Old server code sends whole hours, which would show wrong times.
-    if ((r.nowSlot && r.nowSlot.hour % 30) || (r.nextSlot && r.nextSlot.hour % 30)) say('The server needs updating. Deploy the new Apps Script version.');
     if (r.me) myInfo = r.me;
     if (r.mine) renderComing(r.mine);
     // A member with no coming duties goes straight to the booking page after logging in.
@@ -1092,7 +1097,8 @@
       const start = Date.parse(d.date + 'T00:00:00Z') + d.hour * 60000;
       const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}|Z/g, '');
       open(li, 'Google Calendar', 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Simran%20duty&ctz=Europe/London&dates=' + stamp(start) + '/' + stamp(start + 1800000));
-      open(li, 'Phone calendar', API_URL + '?date=' + d.date + '&hour=' + d.hour);
+      open(li, 'Phone calendar', calendarFile(d.date, d.hour));
+      li.lastChild.download = 'simran.ics';
       button(li, 'Unbook', () => unbookDuty(d));
     });
     if (r.mine && !r.mine.length) item('mine', 'No upcoming duties.');
