@@ -263,6 +263,9 @@
   #upcoming #coming li.group .rtag { display:inline; margin:0; padding:3px 8px; border-radius:999px; background:#0a2463; color:#fff; font-size:.85rem; font-weight:700; white-space:nowrap; }
   #upcoming #coming li.group > button.rep span { font-size:.95rem; line-height:1.3; }
   #upcoming #coming li.group > button.rep .rtag { font-size:.82rem; }
+  .weekRow { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .weekRow .lbl { margin:0; }
+  #rWeeks { width:auto; min-width:130px; min-height:48px; border-radius:10px; border:2px solid #9cc3f5; padding:0 10px; font:inherit; font-weight:700; }
 </style>
 </head>
 <body>
@@ -359,7 +362,7 @@
             <p class="err" id="rStartErr" role="alert"></p>
             <div id="rDaysBox" hidden><p class="lbl">Which days?</p><div id="rDays" class="chips"></div><p class="err" id="rDaysErr" role="alert"></p></div>
             <div id="rCountDay" hidden><label>How many days?<input type="number" id="rCount" min="1" max="90" value="90" inputmode="numeric"></label><p class="err" id="rCountErr" role="alert"></p></div>
-            <div id="rCountWeek" hidden><p class="lbl">How many weeks?</p><div id="rWeeks" class="chips"></div></div>
+            <div id="rCountWeek" hidden><div class="weekRow"><label class="lbl" for="rWeeks">How many weeks?</label><select id="rWeeks"><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4">4 weeks</option><option value="5">5 weeks</option><option value="6">6 weeks</option><option value="7">7 weeks</option><option value="8">8 weeks</option><option value="9">9 weeks</option><option value="10">10 weeks</option><option value="11">11 weeks</option><option value="12" selected>12 weeks</option></select></div></div>
             <p class="lbl">Times (your local time)</p>
             <div id="rTimes" class="chips"></div>
             <p class="err" id="rTimesErr" role="alert"></p>
@@ -813,7 +816,7 @@
   }
 
   let flowMode = null, oPicks = new Set(), oDay = null, calSel = null, calMonth = '', calCounts = {};
-  let lastPreview = null, repType = 'day', repPreview = null, repQ = null, getDays = () => [], getWeeks = () => [12], getTimes = () => [];
+  let lastPreview = null, repType = 'day', repPreview = null, repQ = null, getDays = () => [], getWeeks = () => [Number($('rWeeks').value)], getTimes = () => [];
   let routed = false; // set once per login, so Home is not forced again
   // Calendar goes up to 12 months ahead. Worked out when drawn, because the server date arrives after load.
   const todayUK = () => today || new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
@@ -977,7 +980,7 @@
   function pickRep() {
     // Start afresh each time: no times, date or results left over from before
     repType = 'day'; repPreview = lastPreview = repQ = null;
-    getTimes = () => []; $('rStart').value = '';
+    getTimes = () => []; $('rStart').value = ''; $('rWeeks').value = '12';
     clearErrs(); $('rResult').hidden = true; $('rResult').querySelector('details').open = false;
     flowMode = 'rep'; $('flow').dataset.mode = 'rep'; view('flow'); flowShow('body'); say('');
     $('chosenName').textContent = 'Repeat sewa';
@@ -1009,9 +1012,9 @@
     $('rCount').value = '90';
     const days = [[0, 'Mon'], [1, 'Tue'], [2, 'Wed'], [3, 'Thu'], [4, 'Fri'], [5, 'Sat'], [6, 'Sun']];
     getDays = mkPicks('rDays', days, true, []);
-    getWeeks = mkPicks('rWeeks', [[4, '4 weeks'], [8, '8 weeks'], [12, '12 weeks']], false, [12]);
+    $('rWeeks').onchange = repChanged;
     buildTimes();
-    [$('rDays'), $('rWeeks')].forEach(box => { box.onpick = repChanged; });
+    [$('rDays')].forEach(box => { box.onpick = repChanged; });
     $('rStart').oninput = () => { buildTimes(); repChanged(); };
     $('rCount').oninput = repChanged;
     refreshBar();
