@@ -256,10 +256,13 @@
   /* the app name wraps to two lines instead of being cut off */
   .topbar .brand { white-space:normal; line-height:1.15; font-size:clamp(.85rem,3.8vw,1.05rem); }
   .topbar button.top { padding:0 clamp(7px,2.4vw,16px); }
-  #upcoming #coming li.folded { display:none; }
-  #upcoming #coming.open { max-height:340px; overflow-y:auto; }
-  #comingMore { width:100%; min-height:44px; margin:8px 0 0; background:#fff; color:#0a2463; border:2px solid #f6d365; border-radius:10px; font-weight:700; }
-  #comingMore[hidden] { display:none; }
+  #upcoming #coming li.group { display:block; }
+  #upcoming #coming li.group > button.rep { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; width:100%; min-height:48px; margin:0; padding:6px 10px; background:#fff; color:#0a2463; border:2px solid #f6d365; border-radius:10px; text-align:left; }
+  #upcoming #coming li.group ul { margin:0; padding:0 0 0 8px; max-height:320px; overflow-y:auto; list-style:none; }
+  #upcoming #coming li.group ul[hidden] { display:none; }
+  #upcoming #coming li.group .rtag { display:inline; margin:0; padding:3px 8px; border-radius:999px; background:#0a2463; color:#fff; font-size:.85rem; font-weight:700; white-space:nowrap; }
+  #upcoming #coming li.group > button.rep span { font-size:.95rem; line-height:1.3; }
+  #upcoming #coming li.group > button.rep .rtag { font-size:.82rem; }
 </style>
 </head>
 <body>
@@ -317,7 +320,7 @@
       <div class="banner" id="banner"><span class="bt">ਜੀ ਆਇਆਂ ਨੂੰ</span></div>
       <button id="bookAnother" class="big bookBtn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><defs><mask id="bookMask"><rect width="24" height="24" fill="#fff"/><rect x="3" y="3" width="13" height="13" rx="2.5" fill="#000"/></mask></defs><rect x="8" y="8" width="13" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6" mask="url(#bookMask)"/><rect x="3" y="3" width="13" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M9.5 6.5v6M6.5 9.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Book Another Simran Slot</span></button>
       <button id="adminRep" class="big" hidden>+ Add repeat duty</button>
-      <div class="card" id="upcoming"><small><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><mask id="calMask"><rect width="24" height="24" fill="#fff"/><circle cx="17.5" cy="16.5" r="5.6" fill="#000"/></mask></defs><g mask="url(#calMask)"><rect x="2.5" y="4" width="19" height="17.5" rx="2.5"/><path d="M2.5 9.5h19M8 2.5v3M16 2.5v3"/><g fill="currentColor" stroke="none"><rect x="5.5" y="12" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="12" width="2.6" height="2.6" rx=".6"/><rect x="13.9" y="12" width="2.6" height="2.6" rx=".6"/><rect x="5.5" y="16.2" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="16.2" width="2.6" height="2.6" rx=".6"/></g></g><circle cx="17.5" cy="16.5" r="4.3"/><path d="M15.6 16.6l1.3 1.3 2.6-2.6"/></svg><span>Upcoming</span></small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul><button type="button" id="comingMore" aria-controls="coming" aria-expanded="false" hidden></button></div>
+      <div class="card" id="upcoming"><small><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><mask id="calMask"><rect width="24" height="24" fill="#fff"/><circle cx="17.5" cy="16.5" r="5.6" fill="#000"/></mask></defs><g mask="url(#calMask)"><rect x="2.5" y="4" width="19" height="17.5" rx="2.5"/><path d="M2.5 9.5h19M8 2.5v3M16 2.5v3"/><g fill="currentColor" stroke="none"><rect x="5.5" y="12" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="12" width="2.6" height="2.6" rx=".6"/><rect x="13.9" y="12" width="2.6" height="2.6" rx=".6"/><rect x="5.5" y="16.2" width="2.6" height="2.6" rx=".6"/><rect x="9.7" y="16.2" width="2.6" height="2.6" rx=".6"/></g></g><circle cx="17.5" cy="16.5" r="4.3"/><path d="M15.6 16.6l1.3 1.3 2.6-2.6"/></svg><span>Upcoming</span></small><p id="upNone">No upcoming booking</p><ul id="coming" class="list"></ul></div>
       <div class="card bani"><small>Bani</small><div id="baniText" class="baniScroll">Loading…</div><small id="baniRef"></small><button id="baniNext" class="plain">Another shabad</button></div>
       <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
       <div class="card" id="nextCard"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
@@ -689,21 +692,14 @@
     list.forEach(x => { (g[x.date] = g[x.date] || []).push(x.hour); });
     return Object.keys(g).map(d => nice(d, { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + g[d].map(m => slotTime(d, m)).join(', ')).join('\n');
   };
-  // Home shows the next duty only; the rest open in a drop-down
-  let comingOpen = false;
-  function foldComing() {
-    const items = [...$('coming').children], more = items.length - 1;
-    items.forEach((li, i) => li.classList.toggle('folded', i > 0 && !comingOpen));
-    $('coming').classList.toggle('open', comingOpen && more > 0);
-    $('comingMore').hidden = more < 1;
-    $('comingMore').textContent = comingOpen ? 'Show less ▴' : 'Show ' + more + ' more ▾';
-    $('comingMore').setAttribute('aria-expanded', comingOpen);
-  }
+  // One line per one-off duty and one per repeat booking, soonest first. A repeat opens in a drop-down.
+  const openRepeats = new Set();
   function renderComing(list) {
     $('coming').textContent = '';
     $('upNone').hidden = list.length > 0;
-    list.forEach(d => {
-      const li = item('coming', nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + slotTime(d.date, d.hour));
+    const when = d => nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + slotTime(d.date, d.hour);
+    const row = (ul, d) => {
+      const li = item(ul, when(d));
       const cal = document.createElement('a');
       cal.className = 'addcal';
       cal.target = '_blank'; cal.rel = 'noopener'; cal.href = calendarFile(d.date, d.hour); cal.download = 'simran.ics';
@@ -711,9 +707,35 @@
       cal.setAttribute('aria-label', 'Add to calendar'); cal.title = 'Add to calendar';
       li.append(cal);
       button(li, 'Unbook', () => unbookDuty(d));
+    };
+    const groups = new Map(); // the list arrives sorted, so groups are in order of their next date
+    list.forEach((d, i) => {
+      const key = d.series || 'one' + i;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(d);
     });
-    foldComing();
-    $('comingMore').onclick = () => { comingOpen = !comingOpen; foldComing(); };
+    let n = 0;
+    groups.forEach((duties, key) => {
+      if (duties.length < 2) return row('coming', duties[0]);
+      const li = item('coming', ''), head = document.createElement('button'), ul = document.createElement('ul');
+      li.className = 'group';
+      head.type = 'button'; head.className = 'rep';
+      ul.id = 'rep' + n++;
+      const first = document.createElement('span'), tag = document.createElement('span');
+      tag.className = 'rtag';
+      first.textContent = when(duties[0]);
+      head.append(first, tag);
+      const draw = () => {
+        const open = openRepeats.has(key);
+        ul.hidden = !open;
+        head.setAttribute('aria-expanded', open);
+        tag.textContent = 'Repeat (' + duties.length + ') ' + (open ? '▴' : '▾');
+      };
+      head.onclick = () => { openRepeats.has(key) ? openRepeats.delete(key) : openRepeats.add(key); draw(); };
+      li.append(head, ul);
+      duties.forEach(d => row(ul.id, d));
+      draw();
+    });
   }
   // Shows a small choice box and resolves with the index chosen (null if closed).
   function choose(title, text, labels) {
