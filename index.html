@@ -229,6 +229,10 @@
   body.peek main { padding-bottom:180px; }
   body.peek #msg { bottom:calc(148px + env(safe-area-inset-bottom)); }
   #rResult details { scroll-margin-top:90px; }
+  .pdfKind { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .pdfKind button.on { background:#0a2463; color:#fff; }
+  #pdfPick { width:100%; min-height:48px; margin:8px 0; border-radius:10px; border:2px solid #9cc3f5; padding:0 10px; font:inherit; }
+  #pdfSave[hidden], #pdfMake[hidden], #pdfBtn[hidden] { display:none; }
 </style>
 </head>
 <body>
@@ -287,7 +291,7 @@
       <div class="card" id="nowCard"><small>Now on duty</small><b id="nowName"></b><span id="nowTime"></span><button id="nowBook" hidden>Take sewa slot</button></div>
       <div class="card" id="nextCard"><small>Next on duty</small><b id="nextName"></b><span id="nextTime"></span><button id="nextBook" hidden>Take sewa slot</button></div>
     </div>
-    <nav><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button></nav>
+    <nav><button id="today">Today</button><button id="tomorrow">Tomorrow</button><button id="weekBtn">Week</button><button id="cal">Month</button><button id="myBtn">My duties</button><button id="memBtn">Members</button><button id="pdfBtn" hidden>Rota PDF</button></nav>
     <section id="flow" hidden>
       <div id="flowType">
         <h2>Choose sewa</h2>
@@ -377,6 +381,15 @@
   <div class="help"><h3>Help</h3><p><a class="contact" target="_blank" rel="noopener" hidden>Contact admin on WhatsApp</a></p></div>
   <button id="pClose" class="plain">Close</button>
 </dialog>
+<dialog id="pdfDlg" aria-labelledby="pdfTitle">
+  <h2 id="pdfTitle">Rota PDF</h2>
+  <div class="pdfKind"><button type="button" id="pdfWeek">Week</button><button type="button" id="pdfMonth">Month</button></div>
+  <select id="pdfPick" aria-label="Which week or month"></select>
+  <p id="pdfNote" role="status"></p>
+  <button type="button" id="pdfMake">Create PDF</button>
+  <button type="button" id="pdfSave" hidden>Share or save PDF</button>
+  <button type="button" id="pdfClose" class="plain">Close</button>
+</dialog>
 <dialog id="choice" aria-labelledby="chTitle">
   <h2 id="chTitle"></h2>
   <p id="chText"></p>
@@ -406,7 +419,7 @@
     sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, deleteUser,
     browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
   import * as fs from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
-  import { createStore } from './store.js?v=3';
+  import { createStore } from './store.js?v=4';
 
   // ===== CHANGE THESE: paste your own values =====
   const firebaseConfig = {
@@ -547,7 +560,7 @@
     // Now and Next on duty are for the admin only.
     $('nowCard').hidden = $('nextCard').hidden = !isAdmin;
     loadBani();
-    $('myBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; view('home');
+    $('myBtn').hidden = isAdmin; $('memBtn').hidden = !isAdmin; $('pdfBtn').hidden = !isAdmin; view('home');
   }
   // Shows the last data for this date at once, then refreshes it from the server.
   // Random shabad from BaniDB (shown on Home only, not saved).
@@ -1381,6 +1394,142 @@
   $('next').onclick = () => openDay(addDays($('date').value, 1));
   $('myBtn').onclick = () => { view('mine'); load(); };
   $('memBtn').onclick = () => { view('members'); load(); };
+
+  // ---- Rota PDF (admin): one A4 sheet for a week (Sunday to Saturday) or a month ----
+  const dayAfter = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const initials = name => name.trim().split(/\s+/).slice(0, 2).map(w =>
+    window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(w)][0].segment : [...w][0]).join('').toUpperCase();
+
+  function rotaSheet(kind, dates, rows) {
+    const month = kind === 'month';
+    const W = month ? 2339 : 1654, H = month ? 1654 : 2339;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const put = (t, x, y, size, maxW, colour = '#111', bold = true) => {
+      g.font = (bold ? 'bold ' : '') + size + 'px Arial, sans-serif';
+      g.fillStyle = colour; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y, maxW);
+    };
+    const width = (t, size) => { g.font = 'bold ' + size + 'px Arial, sans-serif'; return g.measureText(t).width; };
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    put('Gurdwara Khalsa Mero Roop Hai Khas', W / 2, 55, 46, W - 60, '#17365d');
+    const title = month ? nice(dates[0], { month: 'long', year: 'numeric' })
+      : nice(dates[0], { day: 'numeric', month: 'long' }) + ' to ' + nice(dates[6], { day: 'numeric', month: 'long', year: 'numeric' });
+    put('Simran Duties | ' + title + ' | UK time', W / 2, 108, 30, W - 60);
+    const left = 30, top = 145, tw = month ? 130 : 190, head = month ? 60 : 50;
+    const cw = (W - 60 - tw) / dates.length, rh = (H - top - head - 70) / 48;
+    const who = {};
+    rows.forEach(r => { (who[r.date + ' ' + r.hour] = who[r.date + ' ' + r.hour] || []).push(r.name); });
+    g.fillStyle = '#17365d'; g.fillRect(left, top, W - 60, head);
+    put('Time', left + tw / 2, top + head / 2, 24, tw, '#fff');
+    dates.forEach((d, i) => {
+      const x = left + tw + cw * i + cw / 2;
+      if (month) {
+        put(nice(d, { weekday: 'short' }), x, top + 18, 18, cw - 4, '#fff');
+        put(String(Number(d.slice(8))), x, top + 42, 24, cw - 4, '#fff');
+      } else put(nice(d, { weekday: 'short', day: 'numeric', month: 'short' }), x, top + head / 2, 24, cw - 8, '#fff');
+    });
+    g.strokeStyle = '#9aa9bd'; g.lineWidth = 1;
+    for (let s = 0; s < 48; s++) {
+      const y = top + head + rh * s;
+      g.fillStyle = '#eef2f7'; g.fillRect(left, y, tw, rh); g.strokeRect(left, y, tw, rh);
+      put(month ? hhmm(s * 30) : hhmm(s * 30) + ' - ' + hhmm((s * 30 + 30) % 1440), left + tw / 2, y + rh / 2, month ? 20 : 22, tw - 8);
+      dates.forEach((d, i) => {
+        const x = left + tw + cw * i, list = who[d + ' ' + s * 30] || [];
+        g.fillStyle = list.length ? '#fff' : '#fde4e4'; g.fillRect(x, y, cw, rh); g.strokeRect(x, y, cw, rh);
+        if (!list.length) return;
+        const mid = x + cw / 2;
+        if (month) {
+          const t = list.length > 2 ? initials(list[0]) + ' +' + (list.length - 1) : list.map(initials).join(' ');
+          return put(t, mid, y + rh / 2, 18, cw - 4);
+        }
+        // one line if it fits, otherwise two, so that every name is shown
+        const all = list.join(', ');
+        if (width(all, 21) <= cw - 8) return put(all, mid, y + rh / 2, 21, cw - 8);
+        const parts = list.length > 1 ? list : all.split(' ');
+        const cut = Math.ceil(parts.length / 2), sep = list.length > 1 ? ', ' : ' ';
+        put(parts.slice(0, cut).join(sep), mid, y + rh * .29, 18, cw - 8);
+        put(parts.slice(cut).join(sep), mid, y + rh * .73, 18, cw - 8);
+      });
+    }
+    g.fillStyle = '#fde4e4'; g.fillRect(left, H - 50, 28, 28); g.strokeRect(left, H - 50, 28, 28);
+    put('Light red = available slot' + (month ? '  |  Letters are the initials of the person on duty; full names are on the week sheet' : ''),
+      W / 2, H - 36, 22, W - 120);
+    return c;
+  }
+
+  // Puts the picture on a single A4 page
+  function onePagePdf(canvas) {
+    const jpg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', .92).split(',')[1]), x => x.charCodeAt(0));
+    const land = canvas.width > canvas.height, pw = land ? 842 : 595, ph = land ? 595 : 842;
+    const enc = new TextEncoder(), parts = [], at = [];
+    let len = 0;
+    const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { at[n] = len; add(n + ' 0 obj\n' + body + '\nendobj\n'); };
+    const draw = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /I Do Q';
+    add('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>');
+    at[4] = len;
+    add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+    add(jpg); add('\nendstream\nendobj\n');
+    obj(5, '<< /Length ' + draw.length + ' >>\nstream\n' + draw + '\nendstream');
+    const xref = len;
+    add('xref\n0 6\n0000000000 65535 f \n' + [1, 2, 3, 4, 5].map(n => String(at[n]).padStart(10, '0') + ' 00000 n \n').join(''));
+    add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+
+  let pdfKind = 'week', pdfFile = null;
+  function pdfChoices(kind) {
+    pdfKind = kind;
+    $('pdfWeek').classList.toggle('on', kind === 'week'); $('pdfMonth').classList.toggle('on', kind === 'month');
+    const sel = $('pdfPick'), t = todayUK();
+    sel.textContent = '';
+    if (kind === 'week') {
+      const sunday = dayAfter(t, -new Date(t + 'T00:00:00Z').getUTCDay());
+      for (let i = 0; i < 13; i++) {
+        const a = dayAfter(sunday, 7 * i);
+        sel.add(new Option(nice(a, { day: 'numeric', month: 'short' }) + ' to ' + nice(dayAfter(a, 6), { day: 'numeric', month: 'short', year: 'numeric' }), a));
+      }
+    } else {
+      const [y, m] = t.split('-').map(Number);
+      for (let i = 0; i < 3; i++) {
+        const d = new Date(Date.UTC(y, m - 1 + i, 1)).toISOString().slice(0, 10);
+        sel.add(new Option(nice(d, { month: 'long', year: 'numeric' }), d));
+      }
+    }
+    pdfReset();
+  }
+  function pdfReset() { pdfFile = null; $('pdfSave').hidden = true; $('pdfMake').hidden = false; $('pdfNote').textContent = ''; }
+  $('pdfBtn').onclick = () => { pdfChoices('week'); $('pdfDlg').showModal(); };
+  $('pdfWeek').onclick = () => pdfChoices('week');
+  $('pdfMonth').onclick = () => pdfChoices('month');
+  $('pdfPick').onchange = pdfReset;
+  $('pdfClose').onclick = () => $('pdfDlg').close();
+  $('pdfMake').onclick = async () => {
+    const kind = pdfKind, start = $('pdfPick').value;
+    const days = kind === 'week' ? 7 : new Date(Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 0)).getUTCDate();
+    const dates = Array.from({ length: days }, (_, i) => dayAfter(start, i));
+    $('pdfMake').disabled = true; $('pdfNote').textContent = 'Creating…';
+    try {
+      const rows = await store.run({ a: 'rota', from: dates[0], to: dates[dates.length - 1] });
+      if (pdfKind !== kind || $('pdfPick').value !== start) return;
+      pdfFile = new File([onePagePdf(rotaSheet(kind, dates, rows))], 'Simran-' + kind + '-' + start + '.pdf', { type: 'application/pdf' });
+      $('pdfMake').hidden = true; $('pdfSave').hidden = false; $('pdfNote').textContent = 'Your PDF is ready.';
+    } catch (e) { $('pdfNote').textContent = e.message; }
+    finally { $('pdfMake').disabled = false; }
+  };
+  $('pdfSave').onclick = async () => {
+    // Phones open the share sheet (WhatsApp, Files, Print); computers download the file
+    if (navigator.canShare && /Android|iPhone|iPad/.test(navigator.userAgent) && navigator.canShare({ files: [pdfFile] })) {
+      try { await navigator.share({ files: [pdfFile] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(pdfFile); a.download = pdfFile.name; document.body.append(a); a.click(); a.remove();
+  };
 </script>
 <button type="button" id="updateBar" hidden style="position:fixed;z-index:1000;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top));max-width:520px;margin:auto;min-height:48px;background:#ffd21f;color:#0a2463;border:2px solid #0a2463;border-radius:12px;font-weight:700;box-shadow:0 4px 16px #0006">New version available. Tap to update</button>
 <script>

@@ -108,6 +108,12 @@ export function createStore(fs, db, auth) {
     const userRef = doc(db, 'users', user.uid);
     const readMe = async () => { const s = await fetchOnce('me:' + user.uid, () => getDoc(userRef)); return s.exists() ? s.data() : null; };
     let me = admin ? null : await readMe();
+    // Names for the rota PDF: admin only
+    if (q.a === 'rota') {
+      if (!admin) fail('Only the admin can create the rota.');
+      const s = await limit(getDocs(query(collection(db, 'days'), where(documentId(), '>=', q.from), where(documentId(), '<=', q.to))));
+      return s.docs.flatMap(d => rowsOf(d.id, d.data().p || {})).sort((a, b) => a.name.localeCompare(b.name));
+    }
     const who = () => admin ? email : me.code;
 
     if (!admin && q.a === 'join' && !me) {
