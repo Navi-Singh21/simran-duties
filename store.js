@@ -181,10 +181,24 @@ export function createStore(fs, db, auth) {
     if (q.a === 'book' && me) {
       slot();
       if (past(date, q.hour)) fail('That time has passed.');
+      if (date > plus(today(), 92)) fail('You can only book up to 3 months ahead.');
       if ((await dayRows(date)).some(r => r.hour === q.hour && r.key === user.uid)) fail('You have already booked this slot.');
       await commit(addOps(user.uid, me.name, [{ date, hour: q.hour }], ''));
       await audit('booked', me.code, me.code, date + ' ' + fmt(q.hour));
       out.whatsapp = waLink(await whatsappNumber(), 'Waheguru Ji. ' + me.name + ' has taken the Simran duty on ' + date + ' at ' + fmt(q.hour) + ' UK time.');
+    }
+    // Change the time of one booking, on the same date
+    if (q.a === 'move' && me) {
+      slot();
+      if (!Number.isInteger(q.to) || q.to < 0 || q.to > 1410 || q.to % 30 || q.to === q.hour) fail('Choose a different time.');
+      const own = (await dayRows(date)).filter(r => r.key === user.uid);
+      const old = own.find(r => r.hour === q.hour);
+      if (!old) fail('That slot is not yours.');
+      if (past(date, q.hour) || past(date, q.to)) fail('That time has passed.');
+      if (own.some(r => r.hour === q.to)) fail('You have already booked that time.');
+      await commit([b => b.update(dayRef(date), new FieldPath('p', user.uid, 'h', String(q.hour)), deleteField(),
+        new FieldPath('p', user.uid, 'h', String(q.to)), old.series)]);
+      await audit('changed time', me.code, me.code, date + ' ' + fmt(q.hour) + ' to ' + fmt(q.to));
     }
     if (q.a === 'unbook' && me && q.all === true) {
       const coming = (await comingRows()).filter(r => r.series && r.series === q.series && r.key === user.uid && !past(r.date, r.hour));
@@ -207,22 +221,24 @@ export function createStore(fs, db, auth) {
       const days = weekly ? ints(q.days, 6) : [0, 1, 2, 3, 4, 5, 6];
       const hours = ints(q.hours, 1410).filter(m => m % 30 === 0);
       const last = plus(today(), 92), count = Number(q.count), max = weekly ? 13 : 90;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(q.start) || q.start < today() || q.start > last) fail('Choose a start date within 3 months.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(q.start) || q.start < today() || q.start > last) fail('You can only book up to 3 months ahead. Choose an earlier start date.');
       if (!Number.isInteger(count) || count < 1 || count > max) fail('Choose a valid number of ' + (weekly ? 'weeks' : 'days') + '.');
       if (!days.length || !hours.length) fail('Choose at least one day and time.');
       const begin = weekly ? plus(q.start, -weekday(q.start)) : q.start;
       const booked = new Set((await comingRows()).filter(r => r.key === p.key).map(r => r.date + ' ' + r.hour));
       const free = [], clash = [];
+      let cut = false; // some of the dates asked for are beyond the 3 months
       for (let i = 0; i < count * (weekly ? 7 : 1); i++) {
         const d = plus(begin, i);
-        if (d < q.start || d > last || (weekly && !days.includes(weekday(d)))) continue;
+        if (d < q.start || (weekly && !days.includes(weekday(d)))) continue;
+        if (d > last) { cut = true; continue; }
         hours.forEach(m => { if (!past(d, m)) (booked.has(d + ' ' + m) ? clash : free).push({ date: d, hour: m }); });
       }
       const total = free.length + clash.length;
       if (total > 1000) fail('That is ' + total + ' slots. The limit is 1,000, so choose fewer days or times.');
-      out.preview = { free, taken: clash };
+      out.preview = { free, taken: clash, cut, last };
       if (q.confirm === true) {
-        if (!free.length) fail('These times are already booked. Please select a different slot.');
+        if (!free.length) fail(me ? 'You have already booked these times.' : 'This person is already booked at these times.');
         await commit(p.ops.concat(addOps(p.key, p.name, free, newId())));
         await audit(me ? 'booked repeat' : 'admin booked repeat', who(), me ? me.code : '', free.length + ' slots from ' + free[0].date + ' to ' + free[free.length - 1].date);
         out.booked = free; out.skipped = clash;

@@ -69,7 +69,7 @@
   #showPw { min-height:36px; }
   button:disabled { opacity:.5; cursor:default; }
   button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #ff9f1a; outline-offset:2px; }
-  #msg { position:fixed; z-index:10; pointer-events:none; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:520px; margin:auto; padding:12px; text-align:center; background:#0a2463; color:#fff; box-shadow:0 4px 16px #0006; }
+  #msg { position:fixed; z-index:40; pointer-events:none; left:12px; right:12px; bottom:calc(84px + env(safe-area-inset-bottom)); max-width:520px; margin:auto; padding:12px; text-align:center; background:#0a2463; color:#fff; box-shadow:0 4px 16px #0006; }
   body.in header img { width:96px; }
   body.in header h1 { font-size:1.2rem; }
   body.in header p { font-size:1rem; }
@@ -222,6 +222,8 @@
   #profile .phoneRow select { width:104px; }
   .help { border-top:1px solid #dbe7fb; margin-top:12px; }
   .help h3 { margin:10px 0 0; }
+  #msg.bad { background:#b3261e; font-weight:700; }
+  #chBtns select { width:100%; min-height:48px; margin-bottom:8px; border-radius:10px; border:2px solid #9cc3f5; padding:0 10px; font:inherit; text-align:center; }
 </style>
 </head>
 <body>
@@ -398,7 +400,7 @@
     sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, deleteUser,
     browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
   import * as fs from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
-  import { createStore } from './store.js?v=2';
+  import { createStore } from './store.js?v=3';
 
   // ===== CHANGE THESE: paste your own values =====
   const firebaseConfig = {
@@ -432,10 +434,11 @@
   const label = m => fmt(m) + ' – ' + fmt((m + 30) % 1440);
   // Status message at the bottom. It ignores touches, so it never blocks the page, and clears itself after 5 seconds.
   let sayTimer;
-  const say = m => {
+  const say = (m, bad) => {
+    $('msg').classList.toggle('bad', !!bad);
     $('msg').textContent = m;
     clearTimeout(sayTimer);
-    if (m) sayTimer = setTimeout(() => { $('msg').textContent = ''; }, 5000);
+    if (m) sayTimer = setTimeout(() => { $('msg').textContent = ''; }, bad ? 7000 : 5000);
   };
 
   // Duties are saved in UK time. These show them in the time of the phone or computer in use.
@@ -469,7 +472,7 @@
   const send = q => store.run(q);
   let busy = false, latest = 0;
   // Shows a clear message while the app waits for the server.
-  const loadingLabel = q => ({ view: 'Loading…', repeat: 'Checking availability…', book: 'Saving your booking…', unbook: 'Freeing the slot…', set: 'Saving…', approve: 'Saving…', remove: 'Removing…', join: 'Sending your request…' })[q.a] || 'Please wait…';
+  const loadingLabel = q => ({ view: 'Loading…', repeat: 'Checking your dates…', move: 'Changing the time…', book: 'Saving your booking…', unbook: 'Freeing the slot…', set: 'Saving…', approve: 'Saving…', remove: 'Removing…', join: 'Sending your request…' })[q.a] || 'Please wait…';
   const loading = (on, text) => { $('loaderText').textContent = text || 'Loading…'; $('loader').hidden = !on; $('app').classList.toggle('loading', on); };
   // Last data shown for each date, kept in memory only and cleared on any change or logout.
   const cache = {};
@@ -666,12 +669,34 @@
       dlg.showModal();
     });
   }
-  // Unbook one duty. A repeat duty asks whether to free only this date or all coming dates.
-  async function unbookDuty(d) {
-    if (!d.series) return ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this slot?', 'Yes, free it');
-    const c = await choose('Repeat sewa', 'Unbook only this date, or all coming dates of this repeat?', ['Only this date', 'All coming dates', 'Cancel']);
-    if (c === 0) return ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, show), 'Unbook this date?', 'Yes, free it');
-    if (c === 1) return ask('Free all coming dates of this repeat?', () => call({ a: 'unbook', all: true, series: d.series }, show), 'Unbook all coming dates?', 'Yes, unbook all');
+  // Unbook one duty, or change its time. A repeat duty can also free all coming dates.
+  async function unbookDuty(d, after = show) {
+    const labels = d.series ? ['Change time (this date)', 'Unbook only this date', 'Unbook all coming dates', 'Cancel'] : ['Change time', 'Unbook', 'Cancel'];
+    const c = await choose('Your booking', nice(d.date, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + slotTime(d.date, d.hour), labels);
+    if (c === 0) return changeTime(d, after);
+    if (c === 1) return ask('Free this slot?', () => call({ a: 'unbook', date: d.date, hour: d.hour }, after), 'Unbook this date?', 'Yes, free it');
+    if (c === 2 && d.series) return ask('Free all coming dates of this repeat?', () => call({ a: 'unbook', all: true, series: d.series }, after), 'Unbook all coming dates?', 'Yes, unbook all');
+  }
+  function changeTime(d, after) {
+    const dlg = $('choice'), box = $('chBtns');
+    $('chTitle').textContent = 'Change time';
+    $('chText').textContent = 'Choose the new start time.';
+    box.textContent = '';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', 'New time');
+    for (let m = 0; m < 1440; m += 30) if (m !== d.hour && ukStart(d.date, m) + 1800000 > Date.now()) sel.add(new Option(slotTime(d.date, m), m));
+    sel.value = [...sel.options].map(o => Number(o.value)).find(m => m > d.hour) ?? sel.value;
+    const save = document.createElement('button'), no = document.createElement('button');
+    save.textContent = 'Save new time'; no.textContent = 'Cancel'; no.className = 'plain';
+    save.onclick = () => {
+      const to = Number(sel.value);
+      dlg.close();
+      ask('Move to ' + slotTime(d.date, to) + '?', () => call({ a: 'move', date: d.date, hour: d.hour, to }, after), 'Change time?', 'Yes, change it');
+    };
+    no.onclick = () => dlg.close();
+    box.append(sel, save, no);
+    dlg.onclose = null;
+    dlg.showModal();
   }
 
   // Option buttons (Select / Selected). Multi-select or single-select.
@@ -709,6 +734,10 @@
   const todayUK = () => today || new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
   const maxMonthStr = () => { const x = new Date(Date.parse(todayUK() + 'T00:00:00Z')); x.setUTCMonth(x.getUTCMonth() + 12); return x.toISOString().slice(0, 7) + '-01'; };
 
+  // Members can book up to 3 months ahead
+  const lastDate = () => new Date(Date.parse(todayUK() + 'T00:00:00Z') + 92 * 86400000).toISOString().slice(0, 10);
+  const longDate = d => nice(d, { day: 'numeric', month: 'long', year: 'numeric' });
+
   function setBar(label, fn) {
     $('fPrimary').textContent = label; $('fPrimary').onclick = fn || null;
     $('flowBar').hidden = !label;
@@ -726,7 +755,7 @@
     } else if (flowMode === 'rep') {
       showAct('oBookInline', '', null);
       if (repPreview && repPreview.free.length) showAct('rAct', 'Book ' + repPreview.free.length + (repPreview.free.length === 1 ? ' slot' : ' slots'), repBook);
-      else if (getTimes().length) showAct('rAct', 'Check availability', repCheck);
+      else if (getTimes().length) showAct('rAct', 'Review my dates', repCheck);
       else showAct('rAct', '', null);
     } else {
       showAct('oBookInline', '', null); showAct('rAct', '', null);
@@ -755,21 +784,22 @@
     const [y, m] = calMonth.split('-').map(Number);
     $('calTitle').textContent = nice(calMonth, { month: 'long', year: 'numeric' });
     $('calPrev').disabled = calMonth <= todayUK().slice(0, 7) + '-01';
-    $('calNext').disabled = calMonth >= maxMonthStr();
+    $('calNext').disabled = calMonth >= (isAdmin ? maxMonthStr() : lastDate().slice(0, 7) + '-01');
     const g = $('calGrid'); g.textContent = '';
     const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
     const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
     for (let i = 0; i < lead; i++) g.append(document.createElement('span'));
     for (let day = 1; day <= n; day++) {
       const d = y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-      const left = d < todayUK() ? 0 : free(d, calCounts);
+      const closed = d < todayUK() || (!isAdmin && d > lastDate());
+      const left = closed ? 0 : free(d, calCounts);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'day' + (d === calSel ? ' sel' : '') + (d === todayUK() ? ' now' : '');
       b.innerHTML = '<b></b><small></small>';
       b.firstChild.textContent = String(day);
-      b.lastChild.textContent = d < todayUK() ? '' : (left > 0 ? left + ' free' : 'Full');
-      b.disabled = d < todayUK() || left <= 0;
+      b.lastChild.textContent = closed ? '' : (left > 0 ? left + ' free' : 'Full');
+      b.disabled = closed || left <= 0;
       b.onclick = () => calPick(d);
       g.append(b);
     }
@@ -813,7 +843,7 @@
       }
       if (own) {
         const note = document.createElement('small'); note.textContent = 'Yours'; li.append(note);
-        button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: d, hour: m }, () => calPick(d)), 'Unbook this slot?', 'Yes, free it'));
+        button(li, 'Unbook', () => unbookDuty({ date: d, hour: m }, () => calPick(d)));
       } else {
         const b = document.createElement('button');
         b.type = 'button';
@@ -872,6 +902,7 @@
     $('rCountWeek').hidden = t !== 'week';
     $('rResult').hidden = true; clearErrs();
     $('rStart').min = today;
+    $('rStart').max = lastDate();
     if (!$('rStart').value || $('rStart').value < today) $('rStart').value = today;
     $('rCount').value = '90';
     const days = [[0, 'Mon'], [1, 'Tue'], [2, 'Wed'], [3, 'Thu'], [4, 'Fri'], [5, 'Sat'], [6, 'Sun']];
@@ -897,7 +928,7 @@
   function showErrs(list) {
     clearErrs();
     list.forEach(([id, msg]) => { $(id).textContent = msg; });
-    if (list.length) $('rErr').textContent = 'Please fix the fields marked in red.';
+    if (list.length) { $('rErr').textContent = 'Please fix the fields marked in red.'; say(list.map(x => x[1]).join(' '), true); }
     return list.length > 0;
   }
   function repCheck() {
@@ -906,6 +937,7 @@
     const q = { a: 'repeat', type: repType, start: $('rStart').value, count, days: getDays(), hours: getTimes(), confirm: false };
     const errs = [];
     if (!q.start || q.start < today) errs.push(['rStartErr', 'Choose a start date from today.']);
+    else if (q.start > lastDate()) errs.push(['rStartErr', 'You can only book up to ' + longDate(lastDate()) + ' (3 months ahead).']);
     if (!(count >= 1 && count <= max)) errs.push(['rCountErr', 'Choose 1 to ' + max + ' ' + unit + '.']);
     if (repType === 'week' && !q.days.length) errs.push(['rDaysErr', 'Choose at least one day of the week.']);
     if (!q.hours.length) errs.push(['rTimesErr', 'Choose at least one time.']);
@@ -913,7 +945,7 @@
     $('whoErr').textContent = badName ? 'Enter the person\'s name.' : '';
     if (isAdmin) { q.name = $('whoName').value.trim(); q.phone = $('whoPhone').value.trim(); }
     if (showErrs(errs) || badName) return;
-    call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); }, false, msg => { $('rErr').textContent = msg; $('rResult').hidden = true; });
+    call(q, r => { repQ = q; repPreview = r.preview; showRepResult(); }, false, msg => { $('rErr').textContent = msg; $('rResult').hidden = true; say(msg, true); });
   }
   function showRepResult() {
     const pv = repPreview;
@@ -921,12 +953,17 @@
     if (!pv.free.length) {
       $('rSummary').textContent = 'No free dates';
       $('rList').textContent = pv.taken.length ? 'Already booked:\n' + groupLines(pv.taken) : '';
-      $('rErr').textContent = 'These times are already booked. Please select a different slot.';
+      $('rErr').textContent = isAdmin ? 'This person is already booked at these times.' : 'You have already booked these times.';
+      say($('rErr').textContent, true);
       repPreview = null; refreshBar();
       return;
     }
     $('rSummary').textContent = 'Available: ' + pv.free.length + ' · already booked: ' + pv.taken.length + '. Tap to see dates';
     $('rList').textContent = 'Will book:\n' + groupLines(pv.free) + (pv.taken.length ? '\n\nAlready booked, will be skipped:\n' + groupLines(pv.taken) : '');
+    if (pv.cut) {
+      $('rErr').textContent = 'Bookings are only open up to ' + longDate(pv.last) + ' (3 months ahead). Only ' + pv.free.length + ' of your slots can be booked now.';
+      say($('rErr').textContent, true);
+    }
     refreshBar();
   }
   function repBook() {
@@ -1139,7 +1176,7 @@
         pill.onclick = () => { names.hidden = !names.hidden; };
         li.append(pill);
       }
-      if (own) button(li, 'Unbook', () => ask('Free this slot?', () => call({ a: 'unbook', date: r.date, hour: h }, show), 'Unbook this slot?', 'Yes, free it'));
+      if (own) button(li, 'Unbook', () => unbookDuty({ date: r.date, hour: h }));
       else if (r.date >= r.today) button(li, 'Take sewa slot', () => takeSlot(r.date, h));
       if (names) li.append(names);
     }
